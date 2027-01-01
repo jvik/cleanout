@@ -1,0 +1,85 @@
+# Everything Cleanout talks to, with fake data, for developing and testing it. Use it through `just`.
+name: cleanout
+
+x-service: &service
+  restart: unless-stopped
+  # Names that aren't in this file are looked up nowhere, so nothing here asks the real network for them
+  dns: 127.0.0.1
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  app:
+    <<: *service
+    build: .
+    image: cleanout:dev
+    user: "${CLEANOUT_UID:-1000}:${CLEANOUT_GID:-1000}"
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: [/tmp]
+    ports: ["127.0.0.1:8484:8080"]
+    environment:
+      # Only for the fakes in this file
+      CLEANOUT_TRANSMISSION_PASSWORD: dev
+      CLEANOUT_PLEX_TOKEN: dev-plex-token
+      CLEANOUT_RADARR_API_KEY: dev-radarr-key
+      CLEANOUT_SONARR_API_KEY: dev-sonarr-key
+      CLEANOUT_SEERR_API_KEY: dev-seerr-key
+    volumes:
+      - ./dev/config.yml:/config/config.yml:ro
+      # One mount for the library and the downloads, since hard links can't cross mounts
+      - ./dev/data/share:/media/share
+      - ./dev/data/archive:/media/archive
+      - ./dev/data/app:/data
+
+  transmission:
+    image: lscr.io/linuxserver/transmission:4.0.5-r3-ls240
+    restart: unless-stopped
+    dns: 127.0.0.1
+    environment:
+      PUID: "${CLEANOUT_UID:-1000}"
+      PGID: "${CLEANOUT_GID:-1000}"
+      USER: dev
+      PASS: dev
+    ports: ["127.0.0.1:19091:9091"]
+    volumes:
+      - ./dev/data/transmission:/config
+      - ./dev/data/share:/media/share
+      - ./dev/data/archive:/media/archive
+    healthcheck:
+      # 401 until it gets the login, 409 after that, and both mean that it is up
+      test:
+        [
+          CMD-SHELL,
+          "curl -s -o /dev/null -w '%{http_code}' -u dev:dev http://127.0.0.1:9091/transmission/rpc | grep -q 409",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  fakes:
+    <<: *service
+    image: python:3.14-alpine
+    command: [python, -I, /fakes/server.py]
+    init: true
+    volumes:
+      - ./dev/fakes:/fakes:ro
+      - ./dev/data:/fakes-data:ro
+      - ./dev/data/share:/media/share:ro
+      - ./dev/data/archive:/media/archive:ro
+    networks:
+      default:
+        aliases:
+          - plex
+          - radarr
+          - sonarr
+          - seerr
+          - tracker.example.invalid
+          - announce.nordbits.invalid
+          - gone.example.invalid
+          - tracker.tvilling.invalid
+          - peers.nameless.invalid
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:32400/identity"]
+      interval: 3s
+      timeout: 3s
+      retries: 20

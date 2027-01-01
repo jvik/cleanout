@@ -1,0 +1,46 @@
+# Copy this to /config/config.yml in the container. docs/design.md says more about each setting.
+
+# What the paths below start from. They can also be absolute, for folders on another mount.
+share: /media/share
+
+# As many as you have. kind: movie, tv, or other for what has no seasons and isn't a film. Names must be unique.
+# plex_path is what Plex calls the folder. Leave it out when that is the same path.
+libraries:
+  - { name: Movies, kind: movie, path: movies }
+  - { name: Movies - Kids, kind: movie, path: kids, plex_path: /kids }
+  - { name: TV Shows, kind: tv, path: shows }
+
+downloads:
+  - path: DL
+    containers: [radarr, sonarr] # Folders that only group downloads
+    exclude: [chaptarr, incomplete] # Left alone completely
+
+# Each of these is optional. Keep the secrets in files, or in the variable named after them.
+# path_map is for a service that sees the files at other paths, as theirs: ours.
+transmission:
+  url: http://transmission:9091/transmission/rpc
+  username: transmission
+  password_file: /run/secrets/transmission # Or CLEANOUT_TRANSMISSION_PASSWORD
+plex:
+  url: http://plex:32400
+  token_file: /run/secrets/plex # Or CLEANOUT_PLEX_TOKEN. Of the account that owns the server
+  verify_tls: true
+radarr:
+  url: http://radarr:7878
+  api_key_file: /run/secrets/radarr # Or CLEANOUT_RADARR_API_KEY
+sonarr:
+  url: http://sonarr:8989
+  api_key_file: /run/secrets/sonarr # Or CLEANOUT_SONARR_API_KEY
+  path_map: { /data: /media/share }
+seerr: # Also Overseerr and Jellyseerr. Only to show who asked for a title
+  url: http://seerr:5055
+  api_key_file: /run/secrets/seerr # Or CLEANOUT_SEERR_API_KEY
+
+# When a torrent has given enough back: either is enough. Only for warnings and filters.
+seeding: { min_ratio: 1.0, min_days: 14 }
+
+# How often to ask again
+refresh: { files_hours: 1, torrents_seconds: 60, plex_minutes: 15 }
+
+# Until this is true, you can see what a deletion would do, but not carry it out
+allow_delete: false

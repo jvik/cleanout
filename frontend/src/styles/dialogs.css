@@ -1,0 +1,721 @@
+dialog {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--raised);
+  color: inherit;
+  overflow: hidden;
+}
+
+dialog::backdrop {
+  background: var(--backdrop);
+}
+
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
+.sheet .dialog-body {
+  height: 100%;
+  overflow-y: auto;
+}
+
+/* ---- Everything that goes ---- */
+
+.dialog-main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.dialog-main > .dialog-content {
+  overflow: visible;
+}
+
+/* No padding at the top, since the headings would stop below it and not at the edge. */
+.goes {
+  min-height: 140px;
+  padding: 0 24px 20px;
+  border-top: 1px solid var(--line-control);
+  background: var(--inside);
+}
+
+.goes:focus-visible {
+  outline-offset: -2px;
+}
+
+.goes h3 {
+  padding-top: 16px;
+  font-size: 16px;
+}
+
+/* Which place it is stays in view, however long the list is. */
+.goes h4 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -24px;
+  padding: 9px 24px 7px;
+  border-bottom: 1px solid var(--line);
+  background: var(--inside);
+}
+
+.goes-group {
+  margin-top: 10px;
+}
+
+.goes-find {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  margin: 8px -24px 0;
+  padding: 0 18px 0 24px;
+  background: var(--inside);
+}
+
+.goes-find input {
+  flex: 1;
+  min-width: 0;
+  max-width: 340px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line-control);
+  border-radius: 6px;
+  background: var(--raised);
+}
+
+.goes-find [role="status"] {
+  min-width: 90px;
+  margin-left: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.goes-find ~ .goes-group h4 {
+  top: 44px;
+}
+
+.goes-line[data-found] {
+  background: var(--accent-tint);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.goes h4 .quiet {
+  margin-left: 6px;
+  font-weight: 400;
+}
+
+.goes-folder {
+  padding: 7px 0 2px;
+  content-visibility: auto;
+}
+
+.goes-group > ul > li {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 23px;
+}
+
+.goes-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0 14px;
+  padding: 2px 0;
+  font-size: 13px;
+}
+
+.goes-line .icon-folder {
+  align-self: flex-start;
+  margin: 1px -7px 0 0;
+  color: var(--ink-quiet);
+}
+
+/* The whole name, on as many lines as it takes, and with two spaces as two spaces. */
+.goes-path,
+.goes-name {
+  flex: 1;
+  min-width: min(260px, 60%);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.goes-folder li {
+  padding-left: 23px;
+}
+
+.goes-kind {
+  color: var(--ink-quiet);
+}
+
+.goes-mark {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.goes-line.is-new,
+.goes-line.is-changed {
+  background: var(--warning-tint);
+}
+
+.goes-line.is-gone :is(.goes-path, .goes-name) {
+  color: var(--ink-quiet);
+  text-decoration: line-through;
+}
+
+.goes-changes {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--raised);
+}
+
+.goes-changes h4 {
+  position: static;
+  margin: 0;
+  padding: 0 0 4px;
+  border: 0;
+  background: none;
+}
+
+.delete-dialog,
+.job-dialog,
+.help-dialog {
+  width: min(720px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 48px);
+  box-shadow: var(--shadow);
+}
+
+.help-dialog {
+  width: min(480px, calc(100vw - 32px));
+}
+
+.job-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+
+/* The head and the buttons stay, and what is between them scrolls. */
+.delete-dialog .dialog-body,
+.job-dialog .dialog-body {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 50px);
+}
+
+.dialog-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 16px 12px 24px;
+}
+
+.dialog-head > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.dialog-head h2 {
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.dialog-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 24px 20px;
+}
+
+.dialog-foot {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--line);
+}
+
+.dialog-foot > :is(p, .sum) {
+  flex: 1;
+}
+
+/* Takes no room from the buttons, and is still there for a screen reader to listen to. */
+.sum:empty {
+  position: absolute;
+}
+
+/* On the line above the buttons, so that nothing moves. */
+.checking-bar {
+  position: absolute;
+  inset: -2px 0 auto;
+  height: 3px;
+  overflow: hidden;
+}
+
+.checking-bar::before {
+  content: "";
+  display: block;
+  width: 30%;
+  height: 100%;
+  background: var(--accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .checking-bar::before {
+    animation: checking 1.4s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes checking {
+  to {
+    transform: translateX(233%);
+  }
+}
+
+.title-names {
+  margin-top: 4px;
+  color: var(--ink-quiet);
+}
+
+.title-names ul {
+  max-height: 180px;
+  margin-top: 8px;
+  overflow-y: auto;
+  color: var(--ink);
+}
+
+.title-names li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 8px 3px 0;
+}
+
+/* ---- Where to delete from ---- */
+
+.place {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) minmax(0, 46%);
+  gap: 0 12px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.place.is-off,
+.place:has(input:disabled) {
+  cursor: default;
+}
+
+.place.is-off {
+  color: var(--ink-quiet);
+}
+
+.place > input {
+  align-self: start;
+  margin-top: 12px;
+}
+
+.place-text {
+  display: grid;
+  padding: 10px 0;
+}
+
+.place:not(:has(.track)) .place-text {
+  grid-column: 2 / -1;
+}
+
+.place-name {
+  font-weight: 600;
+}
+
+.place.is-everywhere .place-name {
+  padding: 10px 0;
+}
+
+.place-amount {
+  margin-left: 10px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.place-note {
+  display: block;
+  color: var(--ink-quiet);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.place .track-bar {
+  height: 16px;
+}
+
+.place .track-bar.is-kept {
+  height: 2px;
+}
+
+.place.is-result {
+  min-height: 64px;
+  border-top: 1px solid var(--line-control);
+  cursor: default;
+}
+
+.place.is-result .place-text {
+  grid-column: 1 / 3;
+}
+
+.place.is-result:not(:has(.track)) .place-text {
+  grid-column: 1 / -1;
+}
+
+.freed-label {
+  font-size: 16px;
+}
+
+.freed strong {
+  color: var(--accent);
+  font-size: 28px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.freed.is-nothing strong {
+  color: inherit;
+}
+
+/* An old answer, while a new one is on its way. */
+[aria-busy="true"] .is-result,
+[aria-busy="true"] .messages,
+[aria-busy="true"] .kept,
+[aria-busy="true"] .goes > * {
+  opacity: 0.45;
+  transition: opacity 150ms 150ms;
+}
+
+.kept {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: var(--accent-tint);
+}
+
+.dialog-content .notice {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.messages {
+  display: grid;
+  gap: 8px;
+}
+
+.messages > li {
+  display: flex;
+  gap: 9px;
+}
+
+.messages > li > .icon {
+  margin-top: 2px;
+  color: var(--ink-quiet);
+}
+
+.messages .is-warning > .icon {
+  color: var(--warning);
+}
+
+.messages .is-danger > .icon {
+  color: var(--danger);
+}
+
+.messages p {
+  overflow-wrap: anywhere;
+}
+
+.messages summary {
+  color: var(--ink-quiet);
+}
+
+.shared {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.shared li {
+  padding: 8px 0;
+}
+
+.shared .file-name {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.switch {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+  cursor: pointer;
+}
+
+.switch input {
+  margin-top: 3px;
+}
+
+.torrent-line {
+  display: flex;
+  gap: 12px;
+  padding: 2px 0;
+  font-size: 13px;
+}
+
+.torrent-line .ratio {
+  min-width: 58px;
+  justify-content: flex-end;
+}
+
+.blockers {
+  flex: 1 0 100%;
+  color: var(--danger);
+}
+
+.blockers .icon {
+  margin-right: 6px;
+  vertical-align: -3px;
+}
+
+.blockers button {
+  margin-top: 8px;
+  color: var(--ink);
+}
+
+/* ---- Progress ---- */
+
+.steps {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr) 80px 76px;
+  align-items: center;
+  gap: 12px;
+}
+
+.steps .numeric {
+  text-align: right;
+}
+
+.step-state {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-quiet);
+}
+
+.steps .is-done .step-state .icon {
+  color: var(--accent);
+}
+
+.steps .is-failed .step-state {
+  color: var(--danger);
+}
+
+progress {
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+progress::-webkit-progress-bar {
+  background: var(--line);
+}
+
+progress::-webkit-progress-value {
+  background: var(--accent);
+}
+
+progress::-moz-progress-bar {
+  background: var(--accent);
+}
+
+.job-dialog .errors {
+  margin-top: 12px;
+}
+
+.job-dialog .errors li {
+  padding: 4px 0;
+}
+
+/* ---- Keyboard ---- */
+
+.keys {
+  display: grid;
+  gap: 8px;
+  padding: 0 24px 24px;
+}
+
+.keys > div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.keys dt {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+/* Side by side, so that what goes is in view while it is chosen. Each side scrolls by itself. */
+@media (width >= 1000px) {
+  .delete-dialog {
+    width: min(1280px, calc(100vw - 48px));
+    /* From the top, or the boxes would move when the list gets longer or shorter. */
+    margin-top: 24px;
+  }
+
+  .dialog-main {
+    display: grid;
+    grid-template-columns: minmax(420px, 5fr) 7fr;
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+    border-top: 1px solid var(--line);
+  }
+
+  .dialog-main > .dialog-content,
+  .goes {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .dialog-main > .dialog-content {
+    padding-top: 6px;
+  }
+
+  .dialog-content > .notice:first-child {
+    margin-top: 8px;
+  }
+
+  .goes {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+
+  .delete-dialog .place {
+    grid-template-columns: 16px minmax(0, 1fr) minmax(0, 40%);
+  }
+
+  .delete-dialog .place.is-everywhere {
+    border-top: 0;
+  }
+}
+
+@media (width < 680px) {
+  .goes {
+    padding: 0 16px 16px;
+  }
+
+  .goes h4 {
+    margin: 0 -16px;
+    padding: 8px 16px 6px;
+  }
+
+  .goes-changes h4 {
+    margin: 0;
+    padding: 0 0 4px;
+  }
+
+  .goes-find {
+    margin: 8px -16px 0;
+    padding: 0 10px 0 16px;
+  }
+
+  .delete-dialog,
+  .job-dialog {
+    width: 100vw;
+    max-height: none;
+    margin: auto 0 0;
+    border-width: 1px 0 0;
+    border-radius: 9px 9px 0 0;
+  }
+
+  .delete-dialog .dialog-body,
+  .job-dialog .dialog-body {
+    max-height: calc(100dvh - 24px);
+  }
+
+  .dialog-head {
+    padding: 14px 10px 10px 16px;
+  }
+
+  .dialog-content {
+    padding: 0 16px 16px;
+  }
+
+  .dialog-foot {
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  }
+
+  .sum:not(:empty) {
+    flex-basis: 100%;
+  }
+
+  .dialog-foot > button:last-child {
+    flex: 1;
+    height: auto;
+    white-space: normal;
+  }
+
+  .place {
+    grid-template-columns: 16px minmax(0, 1fr) minmax(0, 36%);
+  }
+
+  .place-amount {
+    display: block;
+    margin: 0;
+  }
+
+  .freed strong {
+    font-size: 24px;
+  }
+
+  .kept {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .steps li {
+    grid-template-columns: 1fr auto;
+    gap: 2px 12px;
+  }
+
+  .steps progress {
+    grid-row: 2;
+  }
+
+  .steps .numeric {
+    grid-row: 2;
+  }
+}

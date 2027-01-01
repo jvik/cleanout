@@ -1,0 +1,6 @@
+__pycache__/
+# Your own set-up, if you run it from here
+/config.yml
+/secrets/
+/data/
+.env

@@ -1,0 +1,377 @@
+/*
+ * Green greys, and one green accent that means "space you get back". The only other colours are the four
+ * locations (checked for colour blindness against both backgrounds) and the ones that warn.
+ */
+:root {
+  color-scheme: light dark;
+
+  --band: #f0f4f0;
+  --surface: #fbfcfa;
+  --raised: #ffffff;
+  --hover: #eef3ee;
+  --inside: #f5f8f5;
+  --line: #dde3dd;
+  --line-control: #87938a;
+  --ink: #17201a;
+  --ink-quiet: #56625a;
+  --accent: #1a6b47;
+  --accent-tint: #e0eee5;
+  --on-accent: #ffffff;
+  --danger: #a5281d;
+  --danger-tint: #fbeeeb;
+  --danger-fill: #a5281d;
+  --danger-fill-hover: #8a1f16;
+  --warning: #7a4d00;
+  --warning-tint: #faf2e0;
+  --backdrop: rgb(23 32 26 / 45%);
+  --shadow: 0 8px 28px rgb(23 32 26 / 16%);
+
+  --library: #8594a4;
+  --linked: #4469a2;
+  --copied: #8f1563;
+  --downloads: #bf801e;
+
+  --gutter: 24px;
+  --panel-width: clamp(440px, 36vw, 620px);
+  --toolbar-height: 48px;
+  --mono: ui-monospace, "Cascadia Mono", "Source Code Pro", Menlo, Consolas, monospace;
+
+  font: 14px/1.45 system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  color: var(--ink);
+  background: var(--surface);
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --band: #111513;
+    --surface: #161b18;
+    --raised: #1d2320;
+    --hover: #202823;
+    --inside: #1a201c;
+    --line: #2b332e;
+    --line-control: #6f7c73;
+    --ink: #e2e8e3;
+    --ink-quiet: #9daba1;
+    --accent: #6cc598;
+    --accent-tint: #1c3528;
+    --on-accent: #0c1c13;
+    --danger: #f29b8f;
+    --danger-tint: #351d1a;
+    --danger-fill: #b23a2e;
+    --danger-fill-hover: #c94a3d;
+    --warning: #e3b45f;
+    --warning-tint: #2c2515;
+    --backdrop: rgb(0 0 0 / 60%);
+    --shadow: 0 8px 28px rgb(0 0 0 / 50%);
+
+    --library: #91a0b1;
+    --linked: #3471b2;
+    --copied: #b43d83;
+    --downloads: #d09033;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+dl,
+dd,
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-size: inherit;
+  font-weight: 600;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+code {
+  font: 12px/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--line-control);
+  border-radius: 3px;
+  font: 12px/18px var(--mono);
+  text-align: center;
+  color: var(--ink-quiet);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Only focused from the code, so that a screen reader starts reading there. */
+[data-initial-focus]:focus-visible {
+  outline: none;
+}
+
+input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+
+summary {
+  cursor: pointer;
+}
+
+.quiet {
+  color: var(--ink-quiet);
+}
+
+.numeric,
+.size,
+.ratio {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.size .unit {
+  display: inline-block;
+  min-width: 1.85em; /* GB, MB and TB aren't equally wide */
+  text-align: left;
+  color: var(--ink-quiet);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- Buttons ---- */
+
+button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line-control);
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+
+button.danger {
+  border-color: transparent;
+  background: var(--danger-fill);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+button.danger:hover:not(:disabled) {
+  background: var(--danger-fill-hover);
+}
+
+button.danger-quiet {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+button.danger-quiet:hover:not(:disabled) {
+  background: var(--danger-tint);
+}
+
+button.link,
+button.text-button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: normal;
+  text-align: left;
+}
+
+button.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 32px;
+  padding: 0 8px;
+  border-color: transparent;
+  flex: none;
+}
+
+/* ---- Icons and location symbols ---- */
+
+.icon {
+  flex: none;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon-chevron {
+  transition: transform 120ms;
+}
+
+[aria-expanded="true"] > .icon-chevron {
+  transform: rotate(180deg);
+}
+
+.glyph {
+  flex: none;
+}
+
+.glyph-on {
+  fill: var(--location);
+  stroke: var(--location);
+}
+
+path.glyph-on {
+  stroke: none;
+}
+
+.glyph-off {
+  fill: none;
+  stroke: var(--line-control);
+}
+
+.is-library {
+  --location: var(--library);
+}
+
+.is-linked,
+.is-partial {
+  --location: var(--linked);
+}
+
+.is-copied {
+  --location: var(--copied);
+}
+
+.is-downloads {
+  --location: var(--downloads);
+}
+
+/* The left side of a partly linked title is mostly library only. */
+.glyph.is-partial rect.glyph-on {
+  fill: var(--library);
+  stroke: var(--library);
+}
+
+.location {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.ratio {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ratio .icon {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2;
+}
+
+.ratio.is-met .icon {
+  color: var(--accent);
+}
+
+.ratio.is-short {
+  color: var(--warning);
+}
+
+.ratio.is-pack,
+.ratio.is-pack .icon {
+  color: var(--ink-quiet);
+}
+
+.problem {
+  color: var(--danger);
+}
+
+.problem > .icon,
+.has-error > .icon {
+  margin-right: 5px;
+  vertical-align: -3px;
+}
+
+.has-error {
+  color: var(--danger);
+}
+
+.loading {
+  animation: appear 200ms 300ms both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+}

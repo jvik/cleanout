@@ -1,0 +1,647 @@
+/* The list of titles, the selection bar and the history. Row heights must match TitleList.tsx. */
+
+.list-head {
+  position: sticky;
+  z-index: 3;
+  top: var(--toolbar-height);
+  display: grid;
+  grid-template-columns: var(--columns);
+  align-items: center;
+  height: 32px;
+  border-bottom: 1px solid var(--line-control);
+  background: var(--surface);
+}
+
+.list-head button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  color: var(--ink-quiet);
+}
+
+.list-head [aria-sort] button {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.head-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Anywhere but on the edges, where .resizer lies on top. */
+.can-move button {
+  touch-action: pan-y;
+}
+
+.list-head .is-moving button {
+  background: var(--accent-tint);
+  cursor: grabbing;
+}
+
+/* Where a heading that is dragged would land. */
+.list-frame {
+  position: relative;
+}
+
+.list-mark {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.list-head > [data-column] {
+  position: relative;
+}
+
+/* On both sides of the edge, and no further than the space beside the text. */
+.resizer {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: -8px;
+  width: 16px;
+  height: 31px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.list-head > :last-child > .resizer {
+  right: 0;
+  width: 10px;
+}
+
+.resizer::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 7px;
+  width: 1px;
+}
+
+.list-head > :last-child > .resizer::after {
+  left: auto;
+  right: 0;
+}
+
+.list-head:hover .resizer::after {
+  background: var(--line-control);
+}
+
+.list-head .resizer:is(:hover, :active, :focus-visible)::after {
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin: 0 -1px;
+  background: var(--accent);
+}
+
+.resizer:focus-visible {
+  outline: none;
+}
+
+@media (pointer: coarse) {
+  .resizer {
+    right: -14px;
+    width: 28px;
+  }
+
+  .resizer::after {
+    left: 13px;
+  }
+}
+
+.list-head .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.list-head .is-number button {
+  justify-content: flex-end;
+}
+
+.select-all {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  padding-left: 10px;
+  cursor: pointer;
+}
+
+.list-body {
+  position: relative;
+}
+
+.row {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  grid-template-columns: var(--columns);
+  align-items: center;
+  height: 34px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  cursor: pointer;
+  contain: strict;
+}
+
+.row:hover {
+  background: var(--hover);
+}
+
+.row.is-selected {
+  background: var(--accent-tint);
+}
+
+.row.is-open {
+  box-shadow: inset 3px 0 var(--ink);
+}
+
+.row:focus-visible {
+  z-index: 1;
+  outline-offset: -2px;
+}
+
+.row > [role="gridcell"] {
+  min-width: 0;
+  padding: 0 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.row > .cell-select {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 0 0 10px;
+}
+
+.row > .is-number {
+  text-align: right;
+}
+
+.cell-select input {
+  pointer-events: none;
+}
+
+/* The name gets the room it needs before the notes get any. */
+.title-name {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) auto minmax(0, 1fr);
+  align-items: baseline;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 550;
+}
+
+.name-year,
+.name-notes {
+  color: var(--ink-quiet);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.name-year:not(:empty),
+.name-notes:not(:empty) {
+  margin-left: 8px;
+}
+
+.name-notes {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A long name is cut, and not the number of others. */
+.indexer {
+  display: flex;
+  gap: 5px;
+}
+
+.indexer > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cell-library,
+.cell-resolution,
+.cell-added {
+  color: var(--ink-quiet);
+}
+
+.row > .cell-location {
+  display: flex;
+}
+
+/* ---- More columns than there is room for: the name stays, and the rest scrolls ---- */
+
+.is-wide .list-head,
+.is-wide .list-body {
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-padding-left: var(--frozen-width);
+  scrollbar-width: none; /* .list-scrollbar is always in sight */
+}
+
+.is-wide .row {
+  right: auto;
+  width: var(--table-width);
+}
+
+/* As wide as the rows, also while a column gets narrower. */
+.is-wide .list-head::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--table-width) - 1px);
+  width: 1px;
+  height: 1px;
+}
+
+.is-wide .list-head > :nth-child(-n + 2),
+.is-wide .row:not(.is-message) > :nth-child(-n + 2) {
+  position: sticky;
+  z-index: 2;
+  left: 0;
+  height: 100%;
+  align-content: center;
+  background: inherit;
+}
+
+/* The outline of the row would be below those. */
+.is-wide .row:focus-visible {
+  outline: none;
+}
+
+.is-wide .row:focus-visible::after {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  border: 2px solid var(--accent);
+  pointer-events: none;
+}
+
+/* A very wide name gives way while the table scrolls, until only the frozen part is left. */
+.is-wide .list-head > :nth-child(2),
+.is-wide .row:not(.is-message) > :nth-child(2) {
+  left: 40px;
+  width: max(var(--frozen-width) - 40px, 100% - var(--scrolled, 0) * 1px);
+  box-shadow: inset -1px 0 var(--line);
+}
+
+.is-wide .row.is-open > :first-child {
+  box-shadow: inset 3px 0 var(--ink);
+}
+
+.list-scrollbar {
+  position: sticky;
+  z-index: 3;
+  bottom: 0;
+  height: 16px;
+  padding: 4px 0;
+  background: var(--surface);
+  touch-action: none;
+}
+
+.list-scrollbar:focus-visible {
+  outline-offset: -2px;
+}
+
+/* What it scrolls is 100% / --scale wide. */
+.list-scrollbar > div {
+  width: calc(100% * var(--scale));
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line-control);
+  transform: translateX(calc(var(--left, 0) * var(--scale) * 1px));
+}
+
+.list-scrollbar:is(:hover, :active) > div {
+  background: var(--ink-quiet);
+}
+
+body:has(.selection-bar) .list-scrollbar {
+  bottom: 53px;
+}
+
+/* ---- Inside a series ---- */
+
+.row.is-inside {
+  background: var(--inside);
+}
+
+.row.is-inside:hover {
+  background: var(--hover);
+}
+
+.row.is-inside.is-selected {
+  background: var(--accent-tint);
+}
+
+.is-tree .row > .cell-name {
+  display: flex;
+  align-items: center;
+  padding-left: calc(4px + (var(--level) - 1) * 22px);
+}
+
+.is-tree .head-name button {
+  padding-left: 32px;
+}
+
+.is-tree .title-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.expander-place {
+  flex: none;
+  width: 28px;
+}
+
+.expander {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  min-height: 26px;
+  padding: 0;
+  border-color: transparent;
+  color: var(--ink-quiet);
+}
+
+.row .expander:hover {
+  border-color: var(--line-control);
+  color: var(--ink);
+}
+
+.expander .icon-chevron {
+  transform: rotate(-90deg);
+}
+
+.expander[aria-expanded="true"] .icon-chevron {
+  transform: none;
+}
+
+.is-inside .name {
+  font-weight: 400;
+}
+
+.is-inside[aria-level="2"] .name {
+  font-weight: 550;
+}
+
+.name-code {
+  margin-right: 4px;
+  color: var(--ink-quiet);
+  font-variant-numeric: tabular-nums;
+}
+
+.row.is-message {
+  cursor: default;
+}
+
+.row.is-message > [role="gridcell"] {
+  grid-column: 1 / -1;
+  padding-left: 94px;
+}
+
+.is-wide .row.is-message > [role="gridcell"] {
+  overflow: visible;
+}
+
+.is-wide .row.is-message > [role="gridcell"] > span {
+  position: sticky;
+  left: 94px;
+}
+
+/* ---- Two lines on a phone ---- */
+
+.is-narrow .list-head {
+  display: block;
+  height: 40px;
+}
+
+.is-narrow .select-all {
+  height: 39px;
+}
+
+.is-narrow .row {
+  grid-template-columns: 40px minmax(0, 1fr);
+  height: 62px;
+}
+
+.is-narrow .row > .cell-narrow {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 8px 0 0;
+}
+
+.narrow-lines {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.is-narrow:not(.is-tree) .narrow-lines {
+  padding-left: 8px;
+}
+
+.is-narrow .is-inside .expander-place {
+  margin-left: calc((var(--level) - 1) * 8px);
+}
+
+.is-narrow .expander-place,
+.is-narrow .expander {
+  width: 34px;
+}
+
+.is-narrow .expander {
+  min-height: 61px;
+}
+
+.is-narrow .row.is-message > [role="gridcell"] {
+  padding-left: 74px;
+  white-space: normal;
+}
+
+.pack-word {
+  margin-left: auto;
+}
+
+.pack-word + .ratio {
+  margin-left: -8px;
+}
+
+.narrow-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.narrow-line > .title-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.narrow-line > .size {
+  margin-left: auto;
+  padding-left: 8px;
+  font-weight: 600;
+}
+
+.narrow-line.is-second {
+  gap: 14px;
+  color: var(--ink-quiet);
+  font-size: 13px;
+}
+
+.narrow-line.is-second > :not(.pack-word) + .ratio {
+  margin-left: auto;
+}
+
+.narrow-line.is-second > span:not(.location, .ratio, .pack-word) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- Selection ---- */
+
+.selection-bar,
+.job-line {
+  position: fixed;
+  z-index: 5;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line-control);
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+
+body:has(.has-panel) .selection-bar {
+  right: var(--panel-width);
+}
+
+.selection-bar p {
+  flex: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.selection-hidden {
+  margin-left: 12px;
+  color: var(--warning);
+}
+
+/* Above the selection, when there is one. */
+.job-line {
+  z-index: 6;
+  right: auto;
+  left: var(--gutter);
+  bottom: 68px;
+  padding: 6px 8px 6px 14px;
+  border: 1px solid var(--line-control);
+  border-radius: 6px;
+}
+
+@media (width < 680px) {
+  .selection-hidden {
+    display: block;
+    margin: 0;
+  }
+
+  .job-line {
+    right: var(--gutter);
+  }
+}
+
+/* ---- History ---- */
+
+.history {
+  max-width: 900px;
+  padding-top: 24px;
+}
+
+.history-total {
+  margin-bottom: 16px;
+}
+
+.history-total strong {
+  font-size: 24px;
+  font-weight: 650;
+}
+
+.history li li {
+  display: list-item;
+}
+
+.history > ol > li {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) auto;
+  gap: 4px 20px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.history time {
+  color: var(--ink-quiet);
+}
+
+.history-what {
+  display: grid;
+  gap: 4px;
+}
+
+.history-freed {
+  font-weight: 600;
+}
+
+.history-freed .quiet {
+  font-weight: 400;
+}
+
+.history .errors summary {
+  color: var(--danger);
+}
+
+.history .errors .icon {
+  margin-right: 5px;
+  vertical-align: -3px;
+}
+
+.history .errors li,
+.errors li {
+  overflow-wrap: anywhere;
+}
+
+@media (width < 680px) {
+  .history > ol > li {
+    grid-template-columns: 1fr auto;
+  }
+
+  .history-what {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}

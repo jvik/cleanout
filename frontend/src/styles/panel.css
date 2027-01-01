@@ -1,0 +1,452 @@
+/* The details of one title, and the bars that show what is the same file */
+
+.panel {
+  position: fixed;
+  z-index: 10;
+  inset: 0 0 0 auto;
+  width: var(--panel-width);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-left: 1px solid var(--line);
+  background: var(--raised);
+}
+
+.sheet {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.panel-head {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 12px 10px 24px;
+  background: var(--raised);
+}
+
+.panel-head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.panel-head h2 {
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.panel-head h2 .quiet {
+  font-weight: 400;
+}
+
+.panel-head p {
+  margin-top: 3px;
+}
+
+.panel-actions {
+  display: flex;
+  gap: 8px;
+  padding: 4px 24px 16px;
+}
+
+.panel-body {
+  container: panel / inline-size;
+  padding: 0 24px 48px;
+}
+
+.panel-body section,
+.panel-body > :is(.problem, .loading) {
+  margin-top: 24px;
+}
+
+.panel-body h3 {
+  font-size: 15px;
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 32px;
+}
+
+/* ---- The library and the downloads as bars with the same scale ---- */
+
+.track {
+  --gap: 2px;
+  display: flex;
+  align-self: stretch;
+  min-height: 26px;
+}
+
+.track-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 3px;
+}
+
+.track-bar {
+  position: relative;
+  width: 100%;
+  height: 12px;
+  margin-right: var(--gap);
+  border-radius: 2px;
+  background: var(--location);
+}
+
+/* The band ties together the two names of the same file. */
+.track-slot.is-both::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--gap) 0 0;
+  background: color-mix(in srgb, var(--linked) 20%, transparent);
+}
+
+.track.is-library .is-both::before {
+  top: 50%;
+}
+
+.track.is-downloads .is-both::before {
+  bottom: 50%;
+}
+
+.track-note {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: var(--gap);
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 1;
+  text-align: center;
+  transform: translateY(-50%);
+}
+
+.track-bar.is-staying {
+  border: 1.5px solid var(--location);
+  background: var(--raised);
+}
+
+/* Deleted here, but another name keeps the file. */
+.track-bar.is-held.is-going {
+  border: 1.5px solid var(--linked);
+  background: repeating-linear-gradient(135deg, var(--linked) 0 2px, transparent 2px 6px);
+}
+
+.track-bar.is-free {
+  background: var(--accent);
+}
+
+.track-bar.is-kept {
+  flex: 1;
+  height: 2px;
+  background: var(--line-control);
+}
+
+.space-of-title {
+  padding: 12px 0 16px;
+  border-top: 1px solid var(--line);
+}
+
+.track-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) 72px;
+  align-items: center;
+  gap: 8px;
+}
+
+.track-row > :last-child {
+  text-align: right;
+}
+
+.space-of-title p {
+  margin-top: 8px;
+}
+
+.related {
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--downloads);
+  background: var(--hover);
+}
+
+/* ---- Facts ---- */
+
+.facts {
+  display: grid;
+  gap: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.facts > div {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.facts dt {
+  color: var(--ink-quiet);
+}
+
+.path-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.path-line .icon-button,
+.name-line .icon-button,
+.download-name .icon-button {
+  min-width: 26px;
+  min-height: 22px;
+  padding: 0 5px;
+  color: var(--ink-quiet);
+}
+
+.requests {
+  display: grid;
+  gap: 6px;
+}
+
+.request-viewed {
+  display: block;
+}
+
+/* ---- Seasons ---- */
+
+.seasons {
+  margin-top: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.seasons > li {
+  border-top: 1px solid var(--line);
+}
+
+.season {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 8px;
+}
+
+.seasons > .is-selected .season {
+  background: var(--accent-tint);
+}
+
+.season-open {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 78px 26px minmax(0, 1fr) 62px 72px 16px;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+}
+
+.season-name {
+  font-weight: 550;
+}
+
+.season-open > .size,
+.season-ratio {
+  text-align: right;
+}
+
+.season-watched {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+/* "8 of 10" is enough when there is no room for the word. */
+@container panel (width < 440px) {
+  .season-word {
+    display: none;
+  }
+}
+
+.season-content {
+  padding: 6px 0 18px 34px;
+}
+
+.season-content h4 {
+  margin: 10px 0 2px;
+}
+
+.season-content h4 .quiet {
+  font-weight: 400;
+}
+
+/* ---- Downloads and torrents ---- */
+
+.downloads > li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 52px;
+}
+
+.downloads > li:last-child {
+  border-bottom: 0;
+}
+
+.download-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.download-name .size {
+  min-width: 68px;
+  text-align: right;
+}
+
+.file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.torrent {
+  display: grid;
+  grid-template-columns: 124px 68px 74px minmax(0, 1fr);
+  gap: 0 8px;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.torrent > .quiet {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.torrent > .problem {
+  grid-column: 1 / -1;
+}
+
+.shared-with {
+  font-size: 13px;
+  color: var(--warning);
+}
+
+/* ---- Files ---- */
+
+.files > li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 110px;
+}
+
+.files > li:last-child {
+  border-bottom: 0;
+}
+
+.file-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.file-head > .size {
+  margin-left: auto;
+}
+
+.names {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+  padding-left: 36px;
+}
+
+/* A bracket from the first name to the last: these are one file. */
+.names.is-same::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 12px;
+  width: 14px;
+  border: 2px solid var(--linked);
+  border-right: 0;
+  border-radius: 4px 0 0 4px;
+}
+
+.name-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 4px;
+}
+
+.name-place {
+  grid-column: 1;
+  color: var(--ink-quiet);
+  font-size: 12px;
+}
+
+.name-path {
+  grid-column: 1;
+  font: 12px/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.name-line .icon-button {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  align-self: center;
+}
+
+.files .problem {
+  margin-top: 6px;
+}
+
+@media (width < 680px) {
+  .panel-head {
+    padding-left: 16px;
+  }
+
+  .panel-actions,
+  .panel-body {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .season-open {
+    grid-template-columns: 74px 26px minmax(0, 1fr) 68px 16px;
+    min-height: 44px;
+  }
+
+  /* The ratio is inside the season too. */
+  .season-ratio {
+    display: none;
+  }
+
+  .season-content {
+    padding-left: 0;
+  }
+
+  .torrent {
+    grid-template-columns: minmax(70px, auto) 60px 62px minmax(0, 1fr);
+  }
+}
