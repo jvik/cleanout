@@ -109,7 +109,7 @@ deletes those files.
    ```yaml
    services:
      cleanout:
-       image: ghcr.io/jvik/cleanout:0.1.0
+       image: ghcr.io/jvik/cleanout:0.2.0
        user: "1000:1000"
        read_only: true
        cap_drop: [ALL]
