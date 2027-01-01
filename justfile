@@ -61,6 +61,7 @@ screenshots:
 verify:
     python3 -I dev/verify.py
 
-# Delete things in many ways and check that nothing else is touched. Resets the data first, and leaves it changed
-verify-delete: reset
-    python3 -I dev/verify.py --delete
+# Resets the data first, and leaves it changed. The groups are `films`, `series` and `refusals`, and all of them by default
+[doc("Delete things in many ways and check that nothing else is touched. Or only some, e.g. `just verify-delete films`")]
+verify-delete *groups: reset
+    python3 -I dev/verify.py --delete {{ groups }}

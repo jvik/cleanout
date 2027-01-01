@@ -3,7 +3,10 @@ name: Build
 on:
   push:
     branches: [main]
+    # Neither the image nor any test has these. A release also changes the code, so it is never skipped
+    paths-ignore: [README.md, docs/**]
   pull_request:
+    paths-ignore: [README.md, docs/**]
 
 permissions:
   contents: read
@@ -20,8 +23,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The last one deletes things on the fake NAS, with a real Transmission
-        recipes: [lint, test-backend, test-frontend, up verify verify-delete]
+        # The last three delete things, each on a fake NAS of its own with a real Transmission.
+        # Together they must be all of GROUPS in dev/verify.py
+        recipes:
+          - lint
+          - test-backend
+          - test-frontend
+          - up verify
+          - verify-delete films
+          - verify-delete series
+          - verify-delete refusals
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,9 +43,24 @@ jobs:
         if: failure()
         run: docker compose logs --tail 200
 
+  release-pr:
+    # Keeps a pull request with the next version and its changelog. That publishes nothing, so it doesn't wait for the tests
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: write # For its labels
+      pull-requests: write
+    steps:
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          skip-github-release: true
+
   release:
-    # Keeps a pull request with the next version and its changelog, and makes the release when that is merged.
-    # It deletes files, so nothing is released or published before every test has passed
+    # Makes the release when the pull request is merged. Then it also opens the next one if there is something for it,
+    # which the job above can't do while a merged one waits for its release.
+    # The app deletes files, so nothing is released or published before every test has passed
     needs: test
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04

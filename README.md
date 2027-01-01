@@ -63,7 +63,7 @@ Delete whatever you like there, and get it all back with `just reset`. `just see
 | `just reset` | Make the fake data again |
 | `just test` | The tests of the backend and the page, and checks of types and style |
 | `just verify` | Compare what the app shows with what was seeded |
-| `just verify-delete` | Delete in many ways, and check that nothing else was touched |
+| `just verify-delete` | Delete in many ways, and check that nothing else was touched. `just verify-delete films` is only a part of it |
 | `just screenshots` | Take the pictures in this file again |
 | `just logs app` | Follow the log |
 | `just down` | Stop |
@@ -181,7 +181,7 @@ Then show it here, in the colours that the reader uses:
 ### Releasing
 
 GitHub Actions runs every test on each push, also the deletions on the fake data, and publishes an image to
-`ghcr.io` under the name of the repo only if all of them pass:
+`ghcr.io` under the name of the repo only if all of them pass. It skips a push that only changes this file or `docs/`.
 
 | What | Image tag |
 | --- | --- |
@@ -201,5 +201,5 @@ It reads the commit messages on `main`, so start them with what they are:
 | `docs:`, `test:`, `refactor:`, `ci:`, `chore:` | No release by itself |
 
 A message without any of these is left out of the changelog, and makes no release. GitHub must allow the pull request:
-Settings > Actions > General > Allow GitHub Actions to create and approve pull requests. GitHub runs no tests on it, but
-they run when it is merged, and nothing is released unless they pass.
+Settings > Actions > General > Allow GitHub Actions to create and approve pull requests. It opens
+without waiting for the tests. They run again when it is merged, and nothing is released unless they pass.

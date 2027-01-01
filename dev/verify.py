@@ -3,6 +3,7 @@
 
   verify.py            everything the app shows, also while Plex, Radarr, Sonarr and Seerr fail
   verify.py --delete   deletes things in many ways, and checks that nothing else was touched
+                       Or only some of them, e.g. `--delete films series`: each group works alone
   verify.py --stack    only that Transmission and the fakes are as seeded, without the app
 
 --delete needs freshly seeded data, and leaves it changed: run `just reset` afterwards.
@@ -1408,9 +1409,9 @@ def refusals(lab):
         finally:
             compose("up", "-d", "--wait", "--no-recreate", "transmission")
 
-    yield "a plan can be used once", used_plan
     yield "requests from other pages", other_pages
     yield "a file that changed after the plan", changed_file
+    yield "a plan can be used once", used_plan  # The one from the deletion right before
     yield "a torrent that was added after the plan", added_torrent
     yield "a file that was renamed in its torrent after the plan", renamed_in_torrent
     yield "a hard link that was made after the plan", new_hard_link
@@ -1422,7 +1423,7 @@ def refusals(lab):
     yield "Transmission is down", transmission_down
 
 
-def check_requests(report, lab):
+def check_requests(report, lab, groups):
     """What the app asked the fakes to do."""
     with ThreadPoolExecutor(len(PORTS)) as pool:
         logs = dict(zip(PORTS, pool.map(lambda name: fake(name, "/_test/requests"), PORTS)))
@@ -1436,7 +1437,8 @@ def check_requests(report, lab):
     report.check(not written, "seerr", f"is only to be read: {written}")
     for name, option in (("radarr", "addImportExclusion"), ("sonarr", "addImportListExclusion")):
         deleted = [entry for entry in logs[name] if entry["method"] == "DELETE"]
-        report.check(deleted, name, "was never asked to remove anything")
+        if {"radarr": "films", "sonarr": "series"}[name] in groups:
+            report.check(deleted, name, "was never asked to remove anything")
         for entry in deleted:
             report.check(
                 entry["query"].get("deleteFiles", "false").lower() != "true",
@@ -1444,6 +1446,13 @@ def check_requests(report, lab):
                 f"was told to delete files: {entry}",
             )
             report.same(entry["query"].get(option, "").lower(), "true", name, option)
+    if "films" in groups:
+        check_films_requests(report, lab, logs)
+    if "series" in groups:
+        check_series_requests(report, lab, logs)
+
+
+def check_films_requests(report, lab, logs):
     path = f"/api/v3/movie/{lab.cases['upgraded']['arr_id']}"
     gone = any(entry["method"] == "DELETE" and entry["path"] == path for entry in logs["radarr"])
     report.check(not gone, "old-version", "the film was removed from Radarr with its old version")
@@ -1457,6 +1466,15 @@ def check_requests(report, lab):
         names = [film["title"] for film in films["MediaContainer"]["Metadata"]]
         for case in gone:
             report.check(lab.cases[case]["name"] not in names, case, "is still in Plex")
+    refreshed = [entry["query"].get("path") for entry in logs["plex"] if entry["path"].endswith("/refresh")]
+    report.check(
+        any(path and path.startswith("/movies") for path in refreshed),
+        "plex",
+        f"wasn't asked to scan the folder of a film: {refreshed}",
+    )
+
+
+def check_series_requests(report, lab, logs):
     changes = [entry for entry in logs["sonarr"] if entry["method"] == "PUT"]
     for case, season in (("season-packs", 1), ("mixed-delivery", 3)):
         path = f"/api/v3/series/{lab.cases[case]['arr_id']}"
@@ -1469,27 +1487,26 @@ def check_requests(report, lab):
                 case,
                 "unmonitored seasons, and the series itself",
             )
-    refreshed = [entry["query"].get("path") for entry in logs["plex"] if entry["path"].endswith("/refresh")]
-    report.check(
-        any(path and path.startswith("/movies") for path in refreshed),
-        "plex",
-        f"wasn't asked to scan the folder of a film: {refreshed}",
-    )
 
 
-def check_delete(report, expected):
+GROUPS = {"films": delete_films, "series": delete_series, "refusals": refusals}
+
+
+def check_delete(report, expected, groups):
     wait_ready()
     lab = Lab(report, expected)
     for name in PORTS:
         fake(name, "/_test/reset", {})
-    for group in (delete_films, delete_series, refusals):
-        for where, scenario in group(lab):
-            print(f"Deleting: {where}")
+    for group in groups:
+        for where, scenario in GROUPS[group](lab):
+            print(f"Deleting: {where}", flush=True)
+            started = time.monotonic()
             try:
                 scenario(where)
             except (Failure, OSError, KeyError, TypeError) as failure:
                 report.check(False, where, f"stopped with {type(failure).__name__}: {failure}")
-    check_requests(report, lab)
+            print(f"  {time.monotonic() - started:.1f} s")
+    check_requests(report, lab, groups)
     check_stack(report, expected, lab.removed)
     print("The data has changed now. `just reset` makes it new.")
 
@@ -1498,7 +1515,7 @@ def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--delete", action="store_true")
+    parser.add_argument("--delete", nargs="*", choices=GROUPS, metavar="GROUP", help=", ".join(GROUPS))
     parser.add_argument("--stack", action="store_true")
     options = parser.parse_args()
     with open(os.path.join(HERE, "data", "expected.json"), encoding="utf-8") as file:
@@ -1508,8 +1525,8 @@ def main():
     report = Report()
     started = time.monotonic()
     try:
-        if options.delete:
-            check_delete(report, expected)
+        if options.delete is not None:
+            check_delete(report, expected, options.delete or list(GROUPS))
         else:
             check_stack(report, expected)
             if options.stack:
