@@ -1,0 +1,15 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "simple",
+  "include-component-in-tag": false,
+  "bump-minor-pre-major": true,
+  "bootstrap-sha": "0d12873f69a1e6f45b5db2097be28567f800c20a",
+  "packages": {
+    ".": {
+      "extra-files": [
+        { "type": "generic", "path": "backend/cleanout/__init__.py" },
+        { "type": "generic", "path": "README.md" }
+      ]
+    }
+  }
+}

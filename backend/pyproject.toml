@@ -1,6 +1,7 @@
 [project]
 name = "cleanout"
-version = "0.1.0"
+# Not used. The real one is in cleanout/__init__.py
+version = "0.0.0"
 description = "Shows what the films and series on a NAS take up, and deletes them from the library, the downloads or both"
 requires-python = ">=3.14"
 dependencies = [

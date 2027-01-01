@@ -104,6 +104,8 @@ deletes those files.
    your music is somewhere else, and doesn't refuse to delete a film because an album has the same name.
 3. Run the container as the user that owns the files, with a folder for its own data:
 
+   <!-- x-release-please-start-version -->
+
    ```yaml
    services:
      cleanout:
@@ -118,6 +120,8 @@ deletes those files.
          - ./data:/data
          - /path/to/media:/mnt/share # The same as `share` in the configuration
    ```
+
+   <!-- x-release-please-end -->
 
    If the folder is a network share, mount it on the machine that runs Docker first.
 
@@ -176,9 +180,23 @@ Then show it here, in the colours that the reader uses:
 GitHub Actions runs every test on each push, also the deletions on the fake data, and publishes an image to
 `ghcr.io` under the name of the repo only if all of them pass:
 
-| Push | Image tag |
+| What | Image tag |
 | --- | --- |
 | A commit on `main` | `main` |
-| The tag `v1.2.3` | `1.2.3` and `latest` |
+| A release | `1.2.3` and `latest` |
 
-To release, change `__version__` in `backend/cleanout/__init__.py`, commit, and push a tag with the same version.
+[release-please](https://github.com/googleapis/release-please) makes the releases. It keeps a pull request open with the
+next version and its changelog. **Merge that to release.** It changes the version in the code and here, and makes the tag.
+
+It reads the commit messages on `main`, so start them with what they are:
+
+| Commit | Next version after 0.1.0 |
+| --- | --- |
+| `fix: Keep the order of the columns` | 0.1.1 |
+| `feat: Show who asked for a film` | 0.2.0 |
+| `feat!: Rename a setting`, for what breaks a set-up that works | 0.2.0, and 2.0.0 after 1.0.0 |
+| `docs:`, `test:`, `refactor:`, `ci:`, `chore:` | No release by itself |
+
+A message without any of these is left out of the changelog, and makes no release. GitHub must allow the pull request:
+Settings > Actions > General > Allow GitHub Actions to create and approve pull requests. GitHub runs no tests on it, but
+they run when it is merged, and nothing is released unless they pass.
