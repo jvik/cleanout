@@ -191,7 +191,8 @@ export function startMock(hash = window.location.hash): Api {
       const work = planOf(request);
       const titles = request.items.map(({ id, seasons }) => {
         const title = world.titles.get(id);
-        return [title && nameWithYear(title), seasons && seasonsPhrase(seasons)].filter(Boolean).join(", ");
+        const label = [title && nameWithYear(title), seasons && seasonsPhrase(seasons)].filter(Boolean).join(", ");
+        return request.only_duplicates ? `extra folder of ${label}` : label;
       });
       plans.set(work.plan.id, { request, work, titles });
       return work.plan;

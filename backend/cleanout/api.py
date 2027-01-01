@@ -50,6 +50,7 @@ class PlanRequest(BaseModel):
     items: list[PlanItem] = Field(max_length=10_000)
     places: list[Literal["library", "downloads", "torrents", "arr"]]
     include_shared: bool
+    only_duplicates: bool = False
 
 
 class DeleteRequest(BaseModel):
@@ -176,7 +177,7 @@ def create_app(state: State, static_folder: str) -> FastAPI:
     @app.post("/api/plan")
     def plan(body: PlanRequest) -> Response:
         items = [(item.id, None if item.seasons is None else frozenset(item.seasons)) for item in body.items]
-        return JsonResponse(state.plan(items, body.places, body.include_shared))
+        return JsonResponse(state.plan(items, body.places, body.include_shared, body.only_duplicates))
 
     @app.post("/api/delete")
     def delete(body: DeleteRequest) -> Response:

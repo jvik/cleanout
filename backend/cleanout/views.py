@@ -4,7 +4,20 @@ from typing import Any
 
 from . import names
 from .config import Config
-from .library import Catalog, Entry, Episode, Title, TitleFile, Watch, episodes, location, seeded, sizes, watch
+from .library import (
+    Catalog,
+    Entry,
+    Episode,
+    Title,
+    TitleFile,
+    Watch,
+    episodes,
+    location,
+    seeded,
+    sizes,
+    watch,
+    why_not_clean,
+)
 from .models import Torrent
 from .text import iso, ratio
 
@@ -75,8 +88,19 @@ def title_view(config: Config, title: Title) -> dict[str, Any]:
             {"by": request.by, "at": iso(request.at), "seasons": request.seasons, "viewed": request.viewed}
             for request in title.requests
         ],
-        "related_id": title.related.id if title.related else None,
+        "related_id": title.related.shown.id if title.related else None,
         "has_symlinks": any(f.record.is_symlink for f in title.files),
+        "folders": [_folder_view(folder) for folder in title.folders],
+        "cleanup_problem": why_not_clean(title) if title.folders else None,
+    }
+
+
+def _folder_view(title: Title) -> dict[str, Any]:
+    return {
+        "path": title.path,
+        "library": {"id": title.library.id, "name": title.library.name} if title.library else None,
+        "app": title.arr.app if title.arr else None,
+        "in_plex": None if title.watch.state == "unknown" else bool(title.plex),
     }
 
 
@@ -93,7 +117,7 @@ def titles_view(config: Config, catalog: Catalog | None, revision: int) -> dict[
     return {
         "revision": revision,
         "libraries": [{"id": root.id, "name": root.name, "kind": root.kind} for root in config.libraries],
-        "titles": [title_view(config, title) for title in catalog.titles.values()] if catalog else [],
+        "titles": [title_view(config, title) for title in catalog.rows] if catalog else [],
     }
 
 
@@ -200,11 +224,12 @@ def _season_view(title: Title, season: int) -> dict[str, Any]:
 def _download_view(title: Title, entry: Entry) -> dict[str, Any]:
     # One for each file, however many names and titles it has
     own = {file.record.key: file for file in entry.files if not file.record.is_symlink}
+    others = {other.shown.id: other.label for other in entry.titles if other.shown is not title}
     return {
         "id": entry.id,
         "path": entry.path,
         "size": sum(file.record.size for file in own.values()),
         "linked_size": sum(file.record.size for file in own.values() if file.state == "linked"),
         "torrents": [torrent.hash for torrent in entry.torrents],
-        "shared_with": [{"id": other.id, "name": other.label} for other in entry.titles if other is not title],
+        "shared_with": [{"id": id_, "name": label} for id_, label in others.items()],
     }

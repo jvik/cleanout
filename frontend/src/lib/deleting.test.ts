@@ -3,6 +3,7 @@ import type { Plan } from "../api/types.ts";
 import {
   ALL_PLACES,
   type DeleteTarget,
+  deleteHeading,
   deleteLabel,
   isEverywhere,
   isPartly,
@@ -58,6 +59,29 @@ it("asks for everything at first", () => {
     items: [{ id: "t", seasons: [3, 1] }],
     places: ["library", "downloads", "torrents", "arr"],
     include_shared: false,
+    only_duplicates: false,
+  });
+});
+
+describe("only the extra folder", () => {
+  const folder = { path: "/mnt/share/movies/A Film (2019)", library: { id: "movies", name: "Movies" }, app: null, in_plex: null };
+  const twice: DeleteTarget = { items: [wholeTitle(title({ folders: [folder, folder] }))], onlyDuplicates: true };
+  const thrice: DeleteTarget = { items: [wholeTitle(title({ folders: [folder, folder, folder] }))], onlyDuplicates: true };
+
+  it("asks for nothing else", () => {
+    expect(planRequest(twice)).toEqual({
+      items: [{ id: "t", seasons: null }],
+      places: ["library"],
+      include_shared: false,
+      only_duplicates: true,
+    });
+  });
+
+  it("never sounds as if the film goes", () => {
+    expect(deleteHeading(twice)).toBe("Remove the extra folder of A Film (2019)");
+    expect(deleteLabel(plan(), twice)).toBe("Remove the extra folder");
+    expect(plain(deleteHeading(thrice))).toBe("Remove 2 extra folders of A Film (2019)");
+    expect(deleteHeading({ items: twice.items })).toBe("Delete A Film (2019)");
   });
 });
 

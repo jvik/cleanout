@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
-from . import names
+from . import names, text
 from .config import Config, Kind, Place, Root
 from .models import (
     PLEX_OWNER,
@@ -163,11 +163,20 @@ class Title:
     related: Title | None = None
     requests: list[TitleRequest] = field(default_factory=list)  # Newest first
     indexers: dict[str, str] = field(default_factory=dict)  # Of every torrent there is, by its hash
+    # Several folders in the libraries can have the same film or series, as the same files. Each is a title, since a
+    # plan takes them one by one, and people see one more that has all of it
+    row: Title | None = None  # That one, for each of the folders
+    folders: list[Title] = field(default_factory=list)  # And its folders. The first is the one to keep
     # Worked out from the files
     has_videos: bool = False
     sizes: Sizes = field(default_factory=Sizes)
     location: Location = "library"
     watch: Watch = field(default_factory=lambda: Watch("unknown"))
+
+    @property
+    def shown(self) -> Title:
+        """What people see it as."""
+        return self.row or self
 
     @property
     def library_files(self) -> list[TitleFile]:
@@ -190,6 +199,7 @@ class Title:
 @dataclass(slots=True)
 class Catalog:
     titles: dict[str, Title]
+    rows: list[Title]  # What people see: the titles, where folders with the same files are one
     entries: list[Entry]
     names: dict[FileKey, list[FileRecord]]  # All the names of each file, without symlinks
     symlinks: list[FileRecord]
@@ -253,17 +263,22 @@ class _Builder:
         self._add_arr(library)
         self._downloads_only(library)
         self._add_plex(library)
-        self._add_requests()
+        merged = self._same_files(library)
+        rows = list({title.shown.id: title.shown for title in self.titles}.values())
+        self._add_requests(rows)
         indexers = self._indexers()
-        for title in self.titles:
+        for title in [*self.titles, *merged]:
             title.indexers = indexers
             _summarize(title)
+        for row in merged:
+            row.folders[0].requests = row.requests
         file_of: dict[str, list[TitleFile]] = defaultdict(list)
         for title in self.titles:
             for file in title.files:
                 file_of[file.record.path].append(file)
         return Catalog(
             titles={title.id: title for title in self.titles},
+            rows=rows,
             entries=list(self.entries.values()),
             names=self.names,
             symlinks=self.symlinks,
@@ -732,7 +747,35 @@ class _Builder:
             for title in {title.path: title for title in found if title}.values():
                 title.plex.append(item)
 
-    def _add_requests(self) -> None:
+    # ---- The same files in several folders ----
+
+    def _same_files(self, library: dict[str, Title]) -> list[Title]:
+        """Makes one row of the folders that have the same film or series. A film that gets a new folder in Radarr can
+        leave the old one behind, and Plex can go on with that one.
+
+        Only the files tell. A film that is there twice as two files takes up space twice, and is two titles."""
+        mains = {
+            title.path: {f.record.key for f in title.library_files if f.main and not f.record.is_symlink}
+            for title in library.values()
+        }
+        having: dict[FileKey, list[Title]] = defaultdict(list)
+        for title in library.values():
+            for key in sorted(mains[title.path]):
+                having[key].append(title)
+
+        group_of: dict[str, list[Title]] = {}
+        for titles in having.values():
+            for index, one in enumerate(titles):
+                for other in titles[index + 1 :]:
+                    if not _is_same_title(one, other, mains):
+                        continue
+                    first, second = group_of.get(one.path, [one]), group_of.get(other.path, [other])
+                    if first is not second:
+                        group_of |= dict.fromkeys((title.path for title in first + second), first + second)
+
+        return [_row(_keep_first(group, mains)) for group in {id(group): group for group in group_of.values()}.values()]
+
+    def _add_requests(self, titles: list[Title]) -> None:
         """By the IDs, since Seerr knows neither paths nor our names."""
         by_id: dict[tuple[str, str, int], list[int]] = defaultdict(list)
         for number, request in enumerate(self.seerr.requests):
@@ -748,7 +791,7 @@ class _Builder:
                 people[request.plex_name.casefold()].add(request.plex_id)
         accounts = [self._plex_account(request, people) for request in self.seerr.requests]
 
-        for title in self.titles:
+        for title in titles:
             if title.related:  # An old version. What they asked for is the one in the library
                 continue
             numbers = {n for site, id_ in _ids(title) for n in by_id.get((title.kind, site, id_), ())}
@@ -788,6 +831,110 @@ def _finder(library: dict[str, Title]) -> Callable[[str], Title | None]:
         return library.get(path) or (candidates[0] if len(candidates) == 1 else None)
 
     return find
+
+
+def _is_same_title(one: Title, other: Title, mains: dict[str, set[FileKey]]) -> bool:
+    """For two that have a main file in common, which a folder with a whole trilogy has with each of its films."""
+    if one.kind != other.kind:
+        return False
+    if mains[one.path] == mains[other.path]:
+        return True
+    same_year = not one.disk_year or not other.disk_year or one.disk_year == other.disk_year
+    return same_year and names.normalize(one.disk_name) == names.normalize(other.disk_name)
+
+
+def _keep_first(group: list[Title], mains: dict[str, set[FileKey]]) -> list[Title]:
+    """The same folders, with the one to keep first."""
+    every = {key for title in group for key in mains[title.path]}
+
+    def order(title: Title) -> tuple[bool | str, ...]:
+        return (
+            title.arr is None,  # Without the folder that Radarr uses, it would download the film again
+            mains[title.path] != every,
+            not title.library_torrents,
+            not title.plex,
+            title.path,
+        )
+
+    return sorted(group, key=order)
+
+
+def _row(folders: list[Title]) -> Title:
+    """What people see instead of the folders, with all that is in them."""
+    keep = folders[0]
+    # A download that is linked to several has a file for each
+    files = {(f.record.path, f.season): f for title in folders for f in title.files}
+    row = Title(
+        keep.id,
+        keep.kind,
+        keep.name,
+        keep.year,
+        keep.disk_name,
+        keep.disk_year,
+        keep.library,
+        keep.path,
+        files=sorted(files.values(), key=lambda file: file.place != "library"),
+        entries=list({entry.path: entry for title in folders for entry in title.entries}.values()),
+        library_torrents=list({t.hash: t for title in folders for t in title.library_torrents}.values()),
+        arr=keep.arr,
+        folders=folders,
+        watch=keep.watch,
+    )
+    row.plex = _one_of_each([item for title in folders for item in title.plex], row)
+    for title in folders:
+        title.row, title.name, title.year = row, keep.name, keep.year
+    return row
+
+
+def _one_of_each(items: list[PlexItem], row: Title) -> list[PlexItem]:
+    """Plex has an item in each library that a file is in. To people it is one film or episode, watched or not."""
+    key_of = {names.nfc(f.record.path): f.record.key for f in row.library_files if not f.record.is_symlink}
+    found: list[PlexItem] = []
+    by_key: dict[FileKey, int] = {}
+    for item in {id(item): item for item in items}.values():
+        keys = sorted({key_of[path] for path in map(names.nfc, item.files) if path in key_of})
+        index = next((by_key[key] for key in keys if key in by_key), len(found))
+        for key in keys:
+            by_key.setdefault(key, index)
+        if index == len(found):
+            found.append(item)
+            continue
+        old = found[index]
+        newest = max(old, item, key=lambda one: one.last_viewed_at)
+        found[index] = replace(
+            old,
+            files=[*old.files, *item.files],
+            added_at=max(old.added_at, item.added_at),
+            last_viewed_at=newest.last_viewed_at,
+            last_viewed_by=newest.last_viewed_by,
+            plays=old.plays + item.plays,
+            started=old.started or item.started,
+            tmdb_id=old.tmdb_id or item.tmdb_id,
+            tvdb_id=old.tvdb_id or item.tvdb_id,
+            viewers=sorted({*old.viewers, *item.viewers}),
+        )
+    return found
+
+
+def why_not_clean(row: Title) -> str | None:
+    """Why the extra folders of a title can't be removed just like that, or None if they can."""
+    keep, *extra = row.folders
+    kept = {file.record.key for file in keep.library_files if not file.record.is_symlink}
+    for title in extra:
+        folder = text.quote(title.path)
+        if title.arr:
+            return f"{title.arr.app.capitalize()} uses {folder} too, so Cleanout can't tell which folder should stay."
+        if title.library_torrents:
+            torrent = text.quote(title.library_torrents[0].name)
+            return f"The torrent {torrent} seeds straight from {folder}, so that folder is in use."
+        for file in title.library_files:
+            record = file.record
+            if record.broken or not (file.main or file.is_big or record.to_folder):
+                continue
+            if record.is_symlink or record.key not in kept:
+                name = text.quote(record.path.rpartition("/")[2])
+                return f"{name} is only in {folder}, and not in the folder that would stay."
+    return None
 
 
 def _ids(title: Title) -> set[tuple[str, int]]:

@@ -37,6 +37,7 @@ it("shows every file, symlink, folder, torrent and title, with the full name and
     items: [...world.titles.keys()].map((id) => ({ id, seasons: null })),
     places: ["library", "downloads", "torrents", "arr"],
     include_shared: true,
+    only_duplicates: false,
   };
   const plan = makePlan(world, everything, nothingWrong, "p", now).plan;
   expect(plan.title_count).toBeGreaterThan(500);
@@ -58,7 +59,8 @@ it("is right for a few seasons and single places too", () => {
   const series = [...world.titles.values()].filter((title) => title.kind === "tv");
   for (const places of [["library"], ["downloads"], ["library", "downloads", "torrents", "arr"]] as PlanRequest["places"][]) {
     for (const { id } of series) {
-      const plan = makePlan(world, { items: [{ id, seasons: [1] }], places, include_shared: false }, nothingWrong, "p", now).plan;
+      const request = { items: [{ id, seasons: [1] }], places, include_shared: false, only_duplicates: false };
+      const plan = makePlan(world, request, nothingWrong, "p", now).plan;
       const { files, folders } = read(plan);
       expect([...files].toSorted()).toEqual(plan.files.map((file) => file.path).toSorted());
       for (const path of plan.folders) expect(folders.get(path)).toMatch(/Folder goes$/);
@@ -69,7 +71,8 @@ it("is right for a few seasons and single places too", () => {
 it("marks what is different, and shows what stays after all without counting it", () => {
   const { world } = buildWorld(now);
   const title = [...world.titles.values()].find(({ name }) => name === "Low Tide");
-  const request: PlanRequest = { items: [{ id: title?.id ?? "", seasons: null }], places: ["library", "downloads"], include_shared: false };
+  const items = [{ id: title?.id ?? "", seasons: null }];
+  const request: PlanRequest = { items, places: ["library", "downloads"], include_shared: false, only_duplicates: false };
   const before = makePlan(world, request, nothingWrong, "p", now).plan;
   const [first, second, ...rest] = before.files as [Plan["files"][0], Plan["files"][0], ...Plan["files"]];
   const added = { ...second, path: `${second.path}.new.srt` };

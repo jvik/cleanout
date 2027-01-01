@@ -54,6 +54,8 @@ export function title(patch: Partial<Title> = {}): Title {
     requests: [],
     related_id: null,
     has_symlinks: false,
+    folders: [],
+    cleanup_problem: null,
     ...patch,
   };
 }

@@ -429,6 +429,10 @@ body:has(dialog[open]) {
   gap: 9px;
 }
 
+.only-duplicates {
+  margin: 8px 0 14px;
+}
+
 .messages > li > .icon {
   margin-top: 2px;
   color: var(--ink-quiet);

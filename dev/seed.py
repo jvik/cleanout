@@ -463,6 +463,30 @@ def films_trilogy(nas):
     entry.seed(T(ratio=1.4, days=179))
 
 
+def one_row(nas, stays, extra, cleanable=True):
+    """Two folders with the same file are one title in the app. The first of them stays in a cleanup."""
+    nas.titles.remove(extra)
+    stays["folders"] = [
+        {
+            "path": title["paths"][0],
+            "library": title["library"],
+            "app": title["arr"] and title["arr"]["app"],
+            "in_plex": title["watch"]["state"] != "not_in_plex",
+        }
+        for title in (stays, extra)
+    ]
+    stays["cleanable"] = cleanable
+    rest = extra["files"][1:]  # The first is the same file
+    stays["extra_size"] = sum(size for size, _ in rest)
+    stays["files"] += rest
+    stays["paths"] += extra["paths"]
+    stays["viewers"] |= extra["viewers"]
+    seen = [title for title in (stays, extra) if title["watch"]["state"] != "not_in_plex"]
+    stays["added_at"] = max(title["added_at"] for title in seen)
+    newest = max(seen, key=lambda title: title["watch"]["last_viewed_at"] or 0)
+    stays["watch"] = newest["watch"] | {"plays": sum(title["watch"]["plays"] for title in seen)}
+
+
 def films_in_two_places(nas):
     both = film(
         nas,
@@ -471,23 +495,51 @@ def films_in_two_places(nas):
         1939,
         9.4,
         "library",
-        case="two-libraries-movies",
+        case="two-libraries",
         added=800,
         views=[(OWNER, 700)],
     )
-    film(
+    other = film(
         nas,
         KIDS,
         "Gulliver's Travels",
         1939,
         9.4,
         "library",
-        case="two-libraries-kids",
         same_as=both["main"],
         added=790,
         arr=False,
         views=[(LISE, 40)],
     )
+    one_row(nas, both, other)
+
+    # Radarr has begun to put the ID in the names of folders, and Plex still shows the old one
+    def renamed(name, year, gb, case, cleanable=True, newer=None, older=None, **more):
+        folder = f"{name} ({year}) {{tmdb-{year}}}"
+        new = film(
+            nas, KIDS, name, year, gb, case=case, folder=folder, plex=False, added=150, second=newer, **more
+        )
+        old = film(
+            nas,
+            KIDS,
+            name,
+            year,
+            gb,
+            "library",
+            same_as=new["main"],
+            added=600,
+            arr=False,
+            views=[(LISE, 210), (MATHILDE, 75)],
+            second=older,
+        )
+        one_row(nas, new, old, cleanable)
+        if newer or older:
+            new["resolution"] = (newer or older)[0]
+            new["location"] = "partial"  # The other version was never in the downloads
+
+    renamed("Battling Butler", 1926, 7.7, "duplicate", torrents=(SLOW,))
+    renamed("Seven Chances", 1925, 6.9, "duplicate-two-versions", newer=("2160p", 31.5))
+    renamed("Go West", 1925, 8.2, "duplicate-with-more", cleanable=False, older=("2160p", 28.4))
 
     first = film(
         nas,
@@ -495,11 +547,10 @@ def films_in_two_places(nas):
         "The Lost World",
         1925,
         10.2,
-        case="two-libraries-linked-movies",
+        case="two-libraries-linked",
         downloads_extras=(),
         added=120,
     )
-    entry = first["releases"][0]
     second = film(
         nas,
         KIDS,
@@ -507,15 +558,11 @@ def films_in_two_places(nas):
         1925,
         10.2,
         "library",
-        case="two-libraries-linked-kids",
         same_as=first["main"],
         added=119,
         arr=False,
     )
-    second["files"][0] = (second["files"][0][0], "linked")
-    second["location"] = "linked"
-    second["releases"].append(entry)
-    entry.shared_with = [first["paths"][0], second["paths"][0]]
+    one_row(nas, first, second)
 
     film(
         nas,
@@ -1176,7 +1223,8 @@ def requests(nas):
         ("linked-stopped", me, 46, None),
         ("watched-by-another", me, 481, None),
         ("archive-copied", MATHILDE, 302, None),  # Radarr doesn't know it
-        ("two-libraries-movies", TOR, 801, None),  # The same film in two libraries
+        ("two-libraries", TOR, 801, None),  # The same film in two libraries
+        ("duplicate", MATHILDE, 610, None),  # Watched it in the folder that Plex shows
         ("other-name-in-radarr", arne, 97, None),
         ("season-packs", MATHILDE, 425, [1]),
         ("season-packs", TOR, 200, [2, 3]),

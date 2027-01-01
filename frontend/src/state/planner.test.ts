@@ -8,6 +8,7 @@ const REQUEST: PlanRequest = {
   items: [{ id: "t", seasons: null }],
   places: ["library", "downloads", "torrents", "arr"],
   include_shared: false,
+  only_duplicates: false,
 };
 const JOB = { id: "j1" } as Job;
 

@@ -74,6 +74,15 @@ describe("the other filters", () => {
     expect(matches({ libraries: ["movies"] }, { library: null })).toBe(false);
   });
 
+  it("finds a title by any of its folders", () => {
+    const folder = { path: "/mnt/share/movies/A Film (2019)", library: { id: "movies", name: "Movies" }, app: null, in_plex: null };
+    const kids = { ...folder, path: "/mnt/share/kids/Another Name (2019)", library: { id: "kids", name: "Kids" } };
+    const twice = { folders: [folder, kids] };
+    expect([["movies"], ["kids"], ["concerts"]].map((libraries) => matches({ libraries }, twice))).toEqual([true, true, false]);
+    expect(matches({ text: "another name" }, twice)).toBe(true);
+    expect([twice, {}].map((patch) => matches({ duplicates: true }, patch))).toEqual([true, false]);
+  });
+
   it("combines all of them", () => {
     const filters: Partial<Filters> = { minGb: 5, locations: ["library"], addedMonths: 12, viewed: { never: true, months: null } };
     expect(matches(filters, {})).toBe(true);

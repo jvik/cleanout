@@ -1,6 +1,7 @@
 // What stands in each column, for every sort of row.
 import type { ReactNode } from "react";
 import type { TitleRequest, Watch } from "../api/types.ts";
+import { duplicateHint, libraryNames } from "../lib/duplicates.ts";
 import { exactDate, plural, relativeDate } from "../lib/format.ts";
 import { indexersIn, indexersText } from "../lib/indexers.ts";
 import { neverWatchedByThem, peopleIn, requestsForSeason, requestText } from "../lib/requests.ts";
@@ -56,7 +57,7 @@ export function cell(column: Column, row: ContentRow, { goal, now }: Context): R
     case "name":
       return <Name row={row} />;
     case "library":
-      return row.type === "title" && row.title.library?.name;
+      return row.type === "title" && libraryNames(row.title).join(", ");
     case "resolution":
       return row.type === "title" ? row.title.resolution : row.type === "episode" && row.episode.resolution;
     case "location": {
@@ -161,7 +162,16 @@ function Name({ row }: { row: ContentRow }) {
   }
 }
 
-function Names({ code, name, hint = name, year, notes }: { code?: string; name: string; hint?: string; year?: number | null; notes?: string }) {
+interface NamesProps {
+  code?: string;
+  name: string;
+  hint?: string;
+  year?: number | null;
+  notes?: string;
+  duplicate?: string; // Why it is marked as one
+}
+
+function Names({ code, name, hint = name, year, notes, duplicate }: NamesProps) {
   return (
     <span className="title-name">
       <span className="name" title={hint}>
@@ -169,7 +179,16 @@ function Names({ code, name, hint = name, year, notes }: { code?: string; name: 
         {name}
       </span>
       <span className="name-year">{year}</span>
-      <span className="name-notes">{notes}</span>
+      <span className="name-notes">
+        {duplicate && (
+          <span className="name-duplicate" title={duplicate}>
+            <Icon name="copy" />
+            Duplicate
+          </span>
+        )}
+        {duplicate && notes && ", "}
+        {notes}
+      </span>
     </span>
   );
 }
@@ -178,7 +197,8 @@ function TitleName({ row: { title } }: { row: TitleRow }) {
   const notes = [title.kind === "tv" && title.season_count !== null && seasonsText(title.season_count)];
   if (title.arr?.ended != null) notes.push(title.arr.ended ? "ended" : "continuing");
   if (title.related_id !== null) notes.push("old version");
-  return <Names name={title.name} year={title.year} notes={notes.filter(Boolean).join(", ")} />;
+  const duplicate = title.folders.length > 0 ? duplicateHint(title) : undefined;
+  return <Names name={title.name} year={title.year} notes={notes.filter(Boolean).join(", ")} duplicate={duplicate} />;
 }
 
 function EpisodeName({ row: { episode, copyIn } }: { row: EpisodeRow }) {

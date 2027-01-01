@@ -107,6 +107,16 @@ Sizes count each file once however many names it has: `library_only + linked + d
 `duplicate` is the part of `downloads_only` that is a copy of a library file. A download entry shared by
 several titles gives each title the files linked to it; its other files belong to the first title by name.
 
+**The same files in several folders** are one title. It happens when Radarr begins to use another naming format and the old
+folder is left, or when a film is in two libraries on purpose. Folders, in one library or several, are put together when they are of
+the same kind, share at least one main file (the same file on the disk, not a symlink), and either have the same main files or the
+same name, without things like `{tmdb-123}`, and a year that doesn't contradict it. So a folder with a whole trilogy isn't put together
+with its films, and the same film as two different files is still two titles.
+
+`folders` has all of them, and is empty for everything that is in one folder. The first is the one that stays in a cleanup: the one that Radarr or
+Sonarr knows, or else has all the files, or has a torrent that seeds straight from it, or is in Plex. The title has its name, ID
+and path from that one, and files, downloads, torrents and views from all of them. Something watched in one of them is watched.
+
 **What Radarr and Sonarr know** makes the guesses above better, and is never required:
 
 - **Titles:** a library folder with the same path as one of theirs gets its name and year, quality, whether it is
@@ -133,7 +143,7 @@ it. Like the other apps, Seerr never decides what is deleted. It finds out by it
 - The owner of the server is account 1 in Plex and has another number in `plexId`. They are recognized by `plexUsername`
   being the name of account 1.
 - A request for some seasons counts as viewed when any episode of those seasons is. Other seasons don't count.
-- A title in two libraries has the request in both. One that is only in the downloads has it only if Radarr or Sonarr
+- Two titles with the same ID, such as the same film as two different files, both have the request. One that is only in the downloads has it only if Radarr or Sonarr
   says what it is, and it isn't an old version of a library title (`related_id`).
 
 **Episodes:** the details of a series have one entry for each main file, with its own location, watch state and the
@@ -220,6 +230,20 @@ to be paused first, and the answer says that.
    whole share should be mounted, or an album with the name of a film blocks it. All files of a finished torrent must be there, since
    one of them can be a leftover. A torrent in one of our own folders, where nothing of it is found, is checked in the same way.
 9. A finished torrent without a list of files is an error for Transmission as a whole, and not a torrent that uses nothing.
+
+**Cleaning up a duplicate**
+
+Deleting a title that is in several folders takes all of them, and the plan lists every file, as always. With `only_duplicates` a plan takes only
+the extra folders, whole, and nothing else: `places` must be `library` alone, and no seasons can be chosen. Downloads, torrents, Radarr and Sonarr are left as
+they are.
+
+- It is refused when the choice isn't clear or something would be lost: Radarr or Sonarr uses an extra folder too, a torrent seeds straight from
+  one, or one has a main or large file that the folder that stays doesn't have. `cleanup_problem` says why, before anyone asks for a plan.
+- It is also refused when the title isn't in several folders any more, and when Radarr (for films) or Sonarr (for series) is configured but doesn't
+  answer, since nobody knows then which folder it uses.
+- A name of a file is only removed while the folder that stays still has the file. Another name in the downloads doesn't make up for it.
+- Small files that only the extra folder has, such as a poster, go, and the plan warns about them.
+- If Plex only has the extra folder, the plan warns that the title can be missing there for a while. Plex is asked to look in the folder that stays first.
 
 **Carrying it out**
 
@@ -363,7 +387,10 @@ It must cover at least:
 | Cross-seed: one film, two torrents, two download folders, three names | `linked`, 2 torrents |
 | Two torrents that use the very same files | `linked`, 2 torrents, 1 entry |
 | A file with a name outside the scanned folders | deleting frees nothing |
-| Film in both Movies and Kids as the same file | two titles |
+| Film in both Movies and Kids as the same file, with and without a download | one title with two folders |
+| Film in two folders of one library as the same file, where Radarr uses one and Plex shows the other | one title; a cleanup takes only Plex's folder |
+| The same, with one more version in the folder that stays | a cleanup leaves it |
+| The same, with one more version in the extra folder | no cleanup |
 | Loose video file directly in the library and in the downloads | works like a folder |
 | Library folder with no video, only leftovers | `library`, tiny |
 | Names with `æøå`, `'`, `"`, `&`, `#`, `%`, `?`, `:`, Japanese, very long | shown and deletable |
@@ -381,7 +408,7 @@ It must cover at least:
 | Downloads that are neither (music, software) | kind `other` |
 | Excluded folder `DL/chaptarr`, `@Recycle`, a sample, subtitles, `.nfo`, posters | ignored, or not main files |
 | Something watched only by another user than the owner | last viewed by them |
-| Same film twice in the library in different folders | two titles |
+| Same film twice in the library in different folders, as different files | two titles |
 | A title Plex doesn't know | watch state `not_in_plex` |
 
 `dev/seed.py --scale N` also adds N generated films and N/8 series, to test speed.

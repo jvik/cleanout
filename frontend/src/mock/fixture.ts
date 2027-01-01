@@ -1,5 +1,5 @@
 // A small NAS that only exists in memory, for development and tests. Never part of the build.
-import type { Kind, TitleRequest, Torrent } from "../api/types.ts";
+import type { Kind, LibraryFolder, TitleRequest, Torrent } from "../api/types.ts";
 
 const DAY = 86_400_000;
 const GB = 1e9;
@@ -13,6 +13,7 @@ export interface MockFile {
   episodes: number[];
   title: string | null;
   libraryPath: string | null;
+  alsoIn: string[]; // Its other names in the library, in the extra folders
   symlink: boolean;
   downloads: { id: string; path: string }[];
   copy: boolean; // In the downloads, with the same content as a file in the library
@@ -42,6 +43,8 @@ export interface MockTitle {
   related: string | null;
   requests: TitleRequest[];
   libraryTorrents: { hash: string; season: number | null }[]; // They seed straight from the library folder
+  extraFolders: LibraryFolder[]; // With the same files as `path`
+  cleanupProblem: string | null;
 }
 
 export interface World {
@@ -74,6 +77,8 @@ interface FilmSpec {
   outside?: number;
   symlink?: boolean;
   subtitles?: number;
+  twiceIn?: string; // The library that has the same file in one more folder
+  cleanupProblem?: string;
 }
 
 interface SeasonSpec {
@@ -185,6 +190,7 @@ export class Builder {
       episodes: [],
       title: null,
       libraryPath: null,
+      alsoIn: [],
       symlink: false,
       downloads: [],
       copy: false,
@@ -221,6 +227,8 @@ export class Builder {
             ),
           );
     const names = downloads.map((download) => ({ id: download.id, path: `${download.path}/${release.toLowerCase()}.mkv` }));
+    const extra = spec.twiceIn && `/mnt/share/${spec.twiceIn}/${spec.twiceIn === library ? `${name} ${year}` : label}`;
+    if (extra) this.add({ titleId: id, size: 8_214, main: false, libraryPath: `${extra}/movie.nfo` });
 
     if (place === "copied") {
       this.add({ titleId: id, size, libraryPath });
@@ -230,6 +238,7 @@ export class Builder {
         titleId: id,
         size,
         libraryPath,
+        alsoIn: extra ? [`${extra}/${label}.mkv`] : [],
         downloads: names,
         symlink: spec.symlink ?? false,
         namesOutside: spec.outside ?? 0,
@@ -266,6 +275,10 @@ export class Builder {
       requests: this.requests(spec.requests),
       libraryTorrents:
         place === "library" ? (spec.torrents ?? []).map((torrent) => ({ hash: this.torrent(label, size, torrent), season: null })) : [],
+      extraFolders: extra
+        ? [{ path: extra, library: ALL_LIBRARIES.find((other) => other.id === spec.twiceIn) ?? null, app: null, in_plex: true }]
+        : [],
+      cleanupProblem: spec.cleanupProblem ?? null,
     });
     return id;
   }
@@ -357,6 +370,8 @@ export class Builder {
           ? [{ hash: this.torrent(`${label} season ${season.number}`, season.episodes * season.gb * GB, season.torrents), season: season.number }]
           : [],
       ),
+      extraFolders: [],
+      cleanupProblem: null,
     });
     return id;
   }
@@ -392,6 +407,8 @@ export class Builder {
       related: null,
       requests: [],
       libraryTorrents: [],
+      extraFolders: [],
+      cleanupProblem: null,
     });
     return id;
   }
@@ -530,6 +547,13 @@ export function buildWorld(now: number): Builder {
   b.other("Collected.Field.Recordings.FLAC", 4.4, null, [[0.8, 100, "stopped"]], 120);
   b.other("Photos from the old phone", 9.8, null, [], 1100);
   b.other("open-map-tiles-europe", 88.1, null, [[0.02, 1]], 2);
+
+  b.film("The Lighthouse Twins", 2019, "kids", 30.6, "linked", { viewed: 33, by: "maren", torrents: [[1.4, 500]], added: 520, twiceIn: "kids" });
+  b.film("Borrowed Time", 2012, "movies", 25.8, "library", { viewed: 12, added: 900, twiceIn: "kids" });
+  b.film("Two of a Kind", 1998, "movies", 23.4, "library", {
+    viewed: "never", added: 1000, twiceIn: "kids",
+    cleanupProblem: "“Two of a Kind (1998) Bluray-2160p.mkv” is only in “/mnt/share/kids/Two of a Kind (1998)”, and not in the folder that would stay.",
+  });
   return b;
 }
 

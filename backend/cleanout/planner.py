@@ -12,7 +12,7 @@ from typing import Any, Literal
 
 from . import text
 from .config import Config
-from .library import COPY_MIN_SIZE, Catalog, Entry, Title, TitleFile, TitleRequest, seeded
+from .library import COPY_MIN_SIZE, Catalog, Entry, Title, TitleFile, TitleRequest, seeded, why_not_clean
 from .models import ArrTitle, FileKey, FileRecord, Torrent
 from .names import fold, nfc, spellings, top_of
 from .scanner import Listing
@@ -30,12 +30,15 @@ MOST_ALIKE = 4
 class Item:
     title: Title
     seasons: Seasons
+    keep: Title | None = None  # Then this is an extra folder that goes, and that one has the same files and stays
 
     def covers(self, season: int | None) -> bool:
         return self.seasons is None or season in self.seasons
 
     @property
     def label(self) -> str:
+        if self.keep:
+            return f"extra folder of {self.title.label}"
         if self.seasons is None:
             return self.title.label
         word = "season" if len(self.seasons) == 1 else "seasons"
@@ -196,6 +199,12 @@ class _Planner:
         self.catalog = catalog
         self.listing = listing
         self.items = {item.title.id: item for item in items}
+        by_row: dict[str, list[Item]] = defaultdict(list)
+        for item in self.items.values():
+            by_row[item.title.shown.id].append(item)
+        self.groups = list(by_row.values())  # The folders of each title together
+        # Extra folders, and nothing else
+        self.kept = {item.keep.id: item.keep for item in items if item.keep}
         self.places = places
         self.include_shared = include_shared
         self.services = services
@@ -223,7 +232,9 @@ class _Planner:
         self.library_torrents: dict[str, Torrent] = {}
         self.held: set[str] = set()  # Files in the library that stay, because a torrent that stays seeds them
         for item in items:
-            self._sort_downloads(item)
+            # The folder that stays has the same files, so the downloads go on as before
+            if not item.keep:
+                self._sort_downloads(item)
             self._sort_library_torrents(item)
 
     # ---- What belongs to what ----
@@ -278,7 +289,7 @@ class _Planner:
             # A poster in the top folder belongs to no season, and so to nobody in particular
             if file.title.id in self.items and file.season is None and not (file.main or file.is_big):
                 continue
-            _, seasons = found.setdefault(file.title.id, (file.title, set()))
+            _, seasons = found.setdefault(file.title.shown.id, (file.title, set()))
             if file.season is not None:
                 seasons.add(file.season)
         names = []
@@ -427,18 +438,22 @@ class _Planner:
         alone: dict[Place, int] = dict.fromkeys(PLACES, 0)  # The other two don't delete files
         alone["library"] = sum(self._draft({"library"}).freed.values())
         alone["downloads"] = sum(self._draft({"downloads"}).freed.values())
-        self._explain_links(draft)
-        self._explain_torrents(draft)
-        self._explain_shared(draft)
         arr = self._arr()
-        self._explain_arr(draft)
+        if self.kept:
+            self._explain_cleanup(draft)
+        else:
+            self._explain_links(draft)
+            self._explain_torrents(draft)
+            self._explain_shared(draft)
+            self._explain_arr(draft)
         self._explain_rest(draft)
-        self._explain_requests(draft)
+        if not self.kept:
+            self._explain_requests(draft)
         places = self._places(draft, alone, arr)
         self._block(draft, places)
 
         plan = Plan(
-            titles=[item.label for item in self.items.values()],
+            titles=[group[0].label for group in self.groups],
             places=[place for place in PLACES if places[place]["selected"]],
             files=self._planned_files(draft),
             folders=self._folders(draft),
@@ -517,7 +532,11 @@ class _Planner:
         planned = []
         for path, (record, place) in sorted(draft.files.items()):
             frees = record.key in draft.freed
-            keeps_a_name = not frees and not record.is_symlink
+            stays = []
+            if not frees and not record.is_symlink:
+                stays = [name.path for name in self._names(record.key) if name.path not in draft.files]
+                # A name in the downloads is no help if the folder that was to stay is gone
+                stays = [path for path in stays if self._is_kept(path)] or stays
             planned.append(
                 PlannedFile(
                     record,
@@ -526,11 +545,15 @@ class _Planner:
                     frozenset(torrent.hash for torrent in torrents[path]),
                     entry_of.get(path),
                     tuple(symlinks[path]),
-                    tuple(n.path for n in self._names(record.key) if n.path not in draft.files) if keeps_a_name else (),
+                    tuple(stays),
                     tuple(copies[path]),
                 )
             )
         return planned
+
+    def _is_kept(self, path: str) -> bool:
+        """Whether it is in the folder that stays when the extra ones go."""
+        return any(f.place == "library" and f.title.id in self.kept for f in self.catalog.file_of.get(path, ()))
 
     def _copies(self, draft: _Draft) -> dict[str, list[FileRecord]]:
         """What stays of the films and episodes that are both in the library and the downloads, as two files."""
@@ -620,11 +643,12 @@ class _Planner:
 
     def _rescan(self, draft: _Draft) -> list[tuple[str, str]]:
         found = []
-        for title in draft.library_titles():
+        # The folder that stays goes first, so that Plex has found it before it misses the other one
+        for title in [*self.kept.values(), *draft.library_titles()]:
             if not title.library:
                 continue
             # A loose file has no folder of its own
-            is_loose = title.path in draft.files and not draft.files[title.path][0].to_folder
+            is_loose = any(f.record.path == title.path and not f.record.to_folder for f in title.library_files)
             folder = title.library.path if is_loose else title.path
             for section in self.catalog.plex_sections:
                 if any(nfc(folder + "/").startswith(nfc(own + "/")) for own in section.folders):
@@ -731,13 +755,18 @@ class _Planner:
         for symlink in draft.dangling[:MOST_ALIKE]:
             files = self.catalog.file_of.get(symlink.path, [])
             others = [file.title.label for file in files if not self._selected(file)]
-            if others or not files:
+            if self.kept:
+                advice = "It would lead nowhere."
+            elif others or not files:
                 advice = f"It belongs to {text.quote(others[0]) if others else 'something else'}, so select that too."
             else:
                 advice = "It has to stay, because something that is shared with others uses it."
             self.blockers.append(
                 f"{text.quote(symlink.path)} is a symlink to something that would be deleted. {advice}"
             )
+        if self.kept:
+            problems = [why_not_clean(group[0].title.shown) for group in self.groups]
+            self.blockers += [problem for problem in problems if problem]
         self._block_used(draft)
         self._block_strays(draft)
         if not self.places:
@@ -830,14 +859,16 @@ class _Planner:
         single: str,
         several: str,
     ) -> None:
-        name = item.label if item else ""
+        # What is said about an extra folder is about the title that stays
+        name = (item.keep or item).label if item else ""
         self.notes.append(_Note(code, level, item.title if item else None, name, size, single, several))
 
     def _explain_links(self, draft: _Draft) -> None:
         """Why something that is deleted frees less than its size. Nothing else here is as easy to misunderstand."""
-        for item in self.items.values():
+        for group in self.groups:
+            item = group[0]
             own: dict[FileKey, FileRecord] = {}
-            for file in item.title.files:
+            for file in [file for one in group for file in one.title.files]:
                 if file.record.path in draft.files and item.covers(file.season) and not file.record.is_symlink:
                     own[file.record.key] = file.record
             total = sum(record.size for record in own.values())
@@ -865,7 +896,7 @@ class _Planner:
                 found.add(("shared", None))
                 continue
             files = self.catalog.file_of.get(name.path, [])
-            mine = next((f for f in files if f.title is item.title), None)
+            mine = next((f for f in files if f.title.shown is item.title.shown), None)
             if mine is None:
                 found.add(("other", self._whereabouts(files[0].title) if files else None))
             elif mine.place == "library":
@@ -984,6 +1015,41 @@ class _Planner:
                     "library stays there, but the downloads and torrents are gone for all of them.",
                 )  # fmt: skip
 
+    def _explain_cleanup(self, draft: _Draft) -> None:
+        """What only the extra folders have, and what may look different afterwards."""
+        for group in self.groups:
+            item, keep = group[0], group[0].keep
+            if keep is None:
+                continue
+            name = text.quote(keep.label)
+            self._note(
+                "duplicate_kept", "info", item, 0,
+                f"{name} stays in {text.quote(keep.path)} with the same files, and so do its downloads and torrents.",
+                "{names} stay in their other folders with the same files, and so do their downloads and torrents.",
+            )  # fmt: skip
+            kept = {file.record.key for file in keep.library_files}
+            # Two posters with the same name and size are the same to anybody
+            alike = {(file.record.path.rpartition("/")[2], file.record.size) for file in keep.library_files}
+            tops = {one.title.path for one in group}
+            going = [r for r, _ in draft.files.values() if top_of(r.path, tops) and not r.is_symlink]
+            lost = [r for r in going if r.key not in kept and (r.path.rpartition("/")[2], r.size) not in alike]
+            if lost:
+                self._note(
+                    "only_in_duplicate", "warning", item, _size(lost),
+                    f"{text.number(len(lost), 'file')} ({text.size(_size(lost))}) in the extra folder "
+                    f"{'is' if len(lost) == 1 else 'are'} not in the one that stays: "
+                    f"{text.names([r.path.rpartition('/')[2] for r in lost])}.",
+                    "{count} extra folders have files ({size}) that aren't in the ones that stay.",
+                )  # fmt: skip
+            if not keep.plex and any(one.title.plex for one in group):
+                self._note(
+                    "plex_uses_duplicate", "warning", item, 0,
+                    f"Plex shows {name} from the extra folder. It is asked to look in the folder that stays, and until "
+                    "it has done that, the title can be missing there.",
+                    "Plex shows {names} from the extra folders. It is asked to look in the folders that stay, and "
+                    "until it has done that, they can be missing there.",
+                )  # fmt: skip
+
     def _explain_arr(self, draft: _Draft) -> None:
         if "arr" in self.places:
             return
@@ -1090,7 +1156,9 @@ class _Planner:
 
     def _messages(self) -> list[dict[str, Any]]:
         by_code: dict[str, list[_Note]] = defaultdict(list)
-        for note in self.notes:
+        # Two folders of one title can have the same to say
+        said = {(note.code, note.title.shown.id if note.title else None, note.single): note for note in self.notes}
+        for note in said.values():
             by_code[note.code].append(note)
         messages = []
         for code, notes in by_code.items():
@@ -1104,7 +1172,7 @@ class _Planner:
                 messages.append({"code": code, "level": first.level, "message": message, "title_id": None})
                 continue
             for note in notes:
-                title_id = note.title.id if note.title else None
+                title_id = note.title.shown.id if note.title else None
                 messages.append({"code": code, "level": note.level, "message": note.single, "title_id": title_id})
         order = ("danger", "warning", "info")
         return sorted(messages, key=lambda message: order.index(message["level"]))

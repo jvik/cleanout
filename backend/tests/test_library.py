@@ -203,13 +203,15 @@ def test_cross_seeds(nas: Nas) -> None:
     assert {file["links"] for file in nas.detail(title)["files"] if file["state"] == "linked"} == {3}
 
 
-def test_the_same_film_in_two_libraries(nas: Nas) -> None:
-    title, entry = nas.film(size=5 * GB)
-    nas.link(f"{entry}/heat.mkv", "kids/Heat (1995)/heat.mkv")
+def test_the_same_film_twice_as_files_of_their_own(nas: Nas) -> None:
+    """Both take up space, so they are two titles. test_duplicates.py has those with the same file."""
+    title, _ = nas.film(size=5 * GB)
+    nas.file("kids/Heat (1995)/heat.mkv", 5 * GB)
     nas.file("movies/Heat (1995) again/heat.mkv", 1 * GB)
     nas.scan()
     assert set(nas.titles()) == {title, "kids/Heat (1995)", "movies/Heat (1995) again"}
-    assert nas.title("kids/Heat (1995)")["location"] == nas.title(title)["location"] == "linked"
+    assert nas.title(title)["folders"] == []
+    assert nas.title(title)["cleanup_problem"] is None
 
 
 def test_loose_files(nas: Nas) -> None:

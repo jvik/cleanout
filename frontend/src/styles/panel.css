@@ -182,6 +182,48 @@
   background: var(--hover);
 }
 
+.duplicate {
+  margin-bottom: 16px;
+  padding: 10px 12px 12px;
+  border-left: 3px solid var(--warning);
+  background: var(--warning-tint);
+}
+
+.duplicate h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.duplicate h3 .icon {
+  flex: none;
+  color: var(--warning);
+}
+
+.duplicate ul {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 12px;
+}
+
+.duplicate code {
+  overflow-wrap: anywhere;
+}
+
+.duplicate li > span {
+  display: flex;
+}
+
+.duplicate li > .quiet,
+.duplicate-fate {
+  font-size: 13px;
+}
+
+.duplicate-fate {
+  font-weight: 550;
+}
+
 /* ---- Facts ---- */
 
 .facts {

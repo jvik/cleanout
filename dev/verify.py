@@ -371,6 +371,12 @@ def check_title(report, got, wanted, where):
         if key in wanted and key not in skip:
             report.same(got[key], wanted[key], where, key)
     report.same((got["library"] or {}).get("name"), wanted["library"], where, "library")
+    folders = [
+        folder | {"path": clean_path(folder["path"]), "library": (folder["library"] or {}).get("name")}
+        for folder in got["folders"]
+    ]
+    report.same(folders, wanted["folders"], where, "folders")
+    report.same(got["cleanup_problem"] is None, wanted["cleanable"], where, "cleanup_problem is null")
     check_watch(report, got["watch"], wanted["watch"], where)
     if "added_at" in wanted:
         report.near(epoch(got["added_at"]), wanted["added_at"], 2, where, "added_at")
@@ -688,13 +694,14 @@ class Lab:
             raise Failure(f"{case} isn't in the app")
         return title["id"]
 
-    def plan(self, items, places, include_shared=False):
+    def plan(self, items, places, include_shared=False, only_duplicates=False):
         """`items` has cases, or (case, seasons)."""
         items = [item if isinstance(item, tuple) else (item, None) for item in items]
         body = {
             "items": [{"id": self.id(case), "seasons": seasons} for case, seasons in items],
             "places": places,
             "include_shared": include_shared,
+            "only_duplicates": only_duplicates,
         }
         status, plan = post("/api/plan", body)
         if status != 200:
@@ -726,6 +733,7 @@ class Lab:
         frees,
         torrents=(),
         include_shared=False,
+        only_duplicates=False,
         gone=(),
         warns=False,
         shared=None,
@@ -735,11 +743,11 @@ class Lab:
         """Plans and deletes, and checks that exactly `removes` and everything below it is gone."""
         report = self.report
         before, hashes = self.snapshot(), self.hashes()
-        plan = self.plan(items, places, include_shared)
+        plan = self.plan(items, places, include_shared, only_duplicates)
         report.same(plan["blockers"], [], where, "blockers")
         report.same(plan["freed_bytes"], frees, where, "freed_bytes in the plan")
         report.same({t["hash"] for t in plan["torrents"]}, set(torrents), where, "the torrents in the plan")
-        if "library" in places:
+        if "library" in places and not only_duplicates:
             self.names_who_asked(where, items, plan)
         if warns:
             levels = [message["level"] for message in plan["messages"]]
@@ -958,15 +966,48 @@ def delete_films(lab):
         where, ["trilogy-second"], EVERYWHERE, removes=library("trilogy-second") + entries("trilogy-second"),
         frees=cases["trilogy-second"]["size"] + sizes("trilogy-first")["linked"] + sizes("trilogy-first")["downloads_only"], torrents=torrents("trilogy-second"),
     )  # fmt: skip
-    pair = ["two-libraries-linked-movies", "two-libraries-linked-kids"]
-    yield "both library titles of one file, freed once", lambda where: lab.delete(
-        where, pair, EVERYWHERE, removes=library(*pair) + entries(pair[0]), frees=cases[pair[0]]["size"] + sizes(pair[1])["library_only"],
-        torrents=torrents(pair[0]), gone=pair,
+    twice = "two-libraries-linked"
+    yield "a film that is in two libraries, freed once", lambda where: lab.delete(
+        where, [twice], EVERYWHERE, removes=library(twice) + entries(twice), frees=cases[twice]["size"],
+        torrents=torrents(twice), gone=[twice],
     )  # fmt: skip
-    yield "one of two library titles with the same file", lambda where: lab.delete(
-        where, ["two-libraries-movies"], ["library"], removes=library("two-libraries-movies"),
-        frees=sizes("two-libraries-movies")["library_only"] - cases["two-libraries-movies"]["main_size"], warns=True,
-    )  # fmt: skip
+
+    def clean_up(case, **more):
+        def scenario(where):
+            stays, extra = library(case)
+            before = titles_by_path()[clean_path(stays)]
+            size = cases[case]["extra_size"]
+            lab.delete(
+                where, [case], ["library"], only_duplicates=True, removes=[extra], frees=size, arr=[], **more
+            )
+
+            def merged():
+                title = titles_by_path().get(clean_path(stays))
+                return title if title and not title["folders"] else None
+
+            after = until("the title to be in one folder", merged, 5)
+            for key in ("name", "location", "arr", "related_id"):
+                lab.report.same(after[key], before[key], where, f"{key}, afterwards")
+            lab.report.same(after["size"], before["size"] - size, where, "size, afterwards")
+            hashes = [[torrent["hash"] for torrent in title["torrents"]] for title in (after, before)]
+            lab.report.same(*hashes, where, "the torrents, afterwards")
+
+        return scenario
+
+    yield "only the extra folder, in another library", clean_up("two-libraries")
+    yield "only the extra folder, which is the one that Plex shows", clean_up("duplicate", warns=True)
+    yield "only the extra folder, when the other has one more version", clean_up("duplicate-two-versions")
+
+    def nothing_to_clean(where):
+        before = lab.snapshot()
+        for case in ("duplicate-with-more", "two-libraries", "cross-seed"):
+            plan = lab.plan([case], ["library"], only_duplicates=True)
+            lab.report.check(plan["blockers"], where, f"{case} has no blockers")
+            status, answer = post("/api/delete", {"plan_id": plan["id"]})
+            lab.report.same(status, 409, where, f"the answer for {case}, {answer},")
+        lab.unchanged(where, before)
+
+    yield "an extra folder with a version of its own, and films without one", nothing_to_clean
 
     def symlinked(where):
         base = library("symlinked")[0]

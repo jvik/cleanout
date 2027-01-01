@@ -15,6 +15,7 @@ export interface DeleteItem {
 /** What the dialog was opened for. */
 export interface DeleteTarget {
   items: DeleteItem[];
+  onlyDuplicates?: boolean; // Only the extra folders, of titles that are in the library several times
 }
 
 export function wholeTitle(title: Title): DeleteItem {
@@ -39,11 +40,24 @@ export function selectedItems(
 }
 
 export function planRequest(target: DeleteTarget): PlanRequest {
+  const only_duplicates = target.onlyDuplicates ?? false;
   return {
     items: target.items.map(({ title, seasons }) => ({ id: title.id, seasons })),
-    places: ALL_PLACES,
+    places: only_duplicates ? ["library"] : ALL_PLACES,
     include_shared: false,
+    only_duplicates,
   };
+}
+
+/** "the extra folder", or "2 extra folders". */
+export function extraFolders({ items }: DeleteTarget): string {
+  const amount = items.reduce((sum, { title }) => sum + Math.max(title.folders.length - 1, 0), 0);
+  return amount > 1 ? plural(amount, "extra folder") : "the extra folder";
+}
+
+/** The heading of the dialog. */
+export function deleteHeading(target: DeleteTarget): string {
+  return target.onlyDuplicates ? `Remove ${extraFolders(target)} of ${targetName(target)}` : `Delete ${targetName(target)}`;
 }
 
 /** "3 films", "2 seasons" or "1 series and 2 seasons". */
@@ -84,6 +98,8 @@ export function deleteLabel(plan: Plan, target: DeleteTarget): string {
   const { library, downloads, torrents, arr } = plan.places;
   const isLeft = (place: Place) => staysIn(place, plan);
   const noun = targetNoun(target);
+  // The sum next to it says what is freed, which is almost nothing and not the point
+  if (target.onlyDuplicates) return `Remove ${extraFolders(target)}`;
   if (library.selected || downloads.selected) {
     let from = "";
     if (isLeft("library") && downloads.selected) from = " from the downloads";

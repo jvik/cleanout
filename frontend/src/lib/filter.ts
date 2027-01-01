@@ -1,4 +1,5 @@
 import type { Location, Title } from "../api/types.ts";
+import { libraryIds } from "./duplicates.ts";
 import { neverWatchedByThem } from "./requests.ts";
 import { type Activity, activityOf, goalMet } from "./torrents.ts";
 
@@ -24,6 +25,7 @@ export interface Filters {
   requested: RequestedFilter | null;
   notWatchedByThem: boolean; // By whoever asked for it
   oldVersions: boolean;
+  duplicates: boolean; // In several folders of the libraries
 }
 
 export const NO_FILTERS: Filters = {
@@ -41,6 +43,7 @@ export const NO_FILTERS: Filters = {
   requested: null,
   notWatchedByThem: false,
   oldVersions: false,
+  duplicates: false,
 };
 
 /** Without accents and case, so that "amelie" finds "Amélie". */
@@ -59,9 +62,10 @@ function haystack(title: Title): string {
   let text = haystacks.get(title);
   if (text === undefined) {
     // Only the last part of the path: the folders above it would match almost everything.
-    const folder = title.path?.split("/").at(-1) ?? "";
+    const paths = [title.path, ...title.folders.map(({ path }) => path)];
+    const folders = paths.map((path) => path?.split("/").at(-1) ?? "");
     const torrents = title.torrents.map((torrent) => torrent.name);
-    text = searchable([title.name, title.year, title.resolution, folder, ...torrents].join("\n"));
+    text = searchable([title.name, title.year, title.resolution, ...folders, ...torrents].join("\n"));
     haystacks.set(title, text);
   }
   return text;
@@ -100,9 +104,10 @@ export function makeFilter(filters: Filters, now: number, ignore?: "locations" |
 
   return (title) => {
     if (locations.length > 0 && !locations.includes(title.location)) return false;
-    if (libraries.length > 0 && (title.library === null || !libraries.includes(title.library.id))) return false;
+    if (libraries.length > 0 && !libraryIds(title).some((id) => libraries.includes(id))) return false;
     if (title.size < minSize) return false;
     if (filters.oldVersions && title.related_id === null) return false;
+    if (filters.duplicates && title.folders.length === 0) return false;
     if (filters.goalMet !== null && goalMet(title) !== filters.goalMet) return false;
     if (torrent === "none" && title.torrents.length > 0) return false;
     if (torrent !== null && torrent !== "none" && !title.torrents.some((t) => activityOf(t) === torrent)) return false;
@@ -132,6 +137,7 @@ export const PRESETS: Preset[] = [
   { label: "Only in downloads", patch: { locations: ["downloads"] } },
   { label: "Stored twice", patch: { locations: ["copied"] } },
   { label: "Old versions", patch: { oldVersions: true } },
+  { label: "Duplicate folders", patch: { duplicates: true } },
   { label: "Never watched", patch: { viewed: { never: true, months: null } } },
   { label: "Not watched for a year", patch: { viewed: { never: true, months: 12 } } },
   { label: "Requested, never watched by them", patch: { notWatchedByThem: true } },

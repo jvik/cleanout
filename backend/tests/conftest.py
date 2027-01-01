@@ -440,12 +440,16 @@ class Nas:
         return self.state.detail(self.title(path)["id"])
 
     def plan(
-        self, *items: str | tuple[str, list[int]], places: Iterable[str] = ("library",), shared: bool = False
+        self,
+        *items: str | tuple[str, list[int]],
+        places: Iterable[str] = ("library",),
+        shared: bool = False,
+        duplicates: bool = False,
     ) -> dict[str, Any]:
-        """`items` are paths of titles, or (path, seasons)."""
+        """`items` are paths of titles, or (path, seasons). `duplicates` takes only their extra folders."""
         pairs = [(item, None) if isinstance(item, str) else (item[0], frozenset(item[1])) for item in items]
         wanted = [(self.title(path)["id"], seasons) for path, seasons in pairs]
-        return self.state.plan(wanted, places, shared)  # type: ignore[arg-type]
+        return self.state.plan(wanted, places, shared, duplicates)  # type: ignore[arg-type]
 
     def carry_out(self, plan: dict[str, Any], before_job: Callable[[], Any] | None = None) -> dict[str, Any]:
         """Confirms a plan and waits for the job. If it is refused, the answer looks like a job that did nothing.
@@ -469,10 +473,14 @@ class Nas:
         return self.state.job_view(job["id"])
 
     def delete(
-        self, *items: str | tuple[str, list[int]], places: Iterable[str] = ("library",), shared: bool = False
+        self,
+        *items: str | tuple[str, list[int]],
+        places: Iterable[str] = ("library",),
+        shared: bool = False,
+        duplicates: bool = False,
     ) -> dict[str, Any]:
         """Plans, deletes, and checks that the plan was right about the files, the folders and the space."""
-        plan = self.plan(*items, places=places, shared=shared)
+        plan = self.plan(*items, places=places, shared=shared, duplicates=duplicates)
         assert plan["blockers"] == []
         before, used = self.tree(), self.used()
         job = self.carry_out(plan)

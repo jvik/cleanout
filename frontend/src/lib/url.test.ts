@@ -28,6 +28,7 @@ it("survives a round trip with everything set", () => {
       requested: { by: "Ola & Kari, by-nobody" },
       notWatchedByThem: true,
       oldVersions: true,
+      duplicates: true,
     },
     sort: { key: "watched", direction: "asc" },
     open: "abc/1",

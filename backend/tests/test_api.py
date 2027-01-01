@@ -134,6 +134,12 @@ def test_secrets_are_never_sent(client: TestClient) -> None:
         {"items": [{"id": "x"}], "places": ["library"], "include_shared": False},
         {"items": [{"id": "x", "seasons": None}], "places": ["everywhere"], "include_shared": False},
         {"items": [{"id": "x", "seasons": None}], "places": ["library"], "include_shared": False, "more": 1},
+        {
+            "items": [{"id": "x", "seasons": None}],
+            "places": ["library"],
+            "include_shared": False,
+            "only_duplicates": None,
+        },
     ],
 )
 def test_requests_that_arent_valid(client: TestClient, body: dict[str, Any]) -> None:

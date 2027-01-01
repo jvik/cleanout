@@ -5,6 +5,7 @@ import {
   ALL_PLACES,
   arrLabel,
   type DeleteTarget,
+  deleteHeading,
   deleteLabel,
   goingFrom,
   hasSeasons,
@@ -13,7 +14,6 @@ import {
   itemName,
   planRequest,
   stuckPlaces,
-  targetName,
   targetNoun,
   tickOf,
   togglePlace,
@@ -60,7 +60,7 @@ export function DeleteDialog(props: Props) {
       <header className="dialog-head">
         <div>
           <h2 id="delete-title" tabIndex={-1} data-initial-focus>
-            Delete {targetName(props.target)}
+            {deleteHeading(props.target)}
           </h2>
           {props.target.items.length > 1 && <TitleNames target={props.target} />}
         </div>
@@ -156,12 +156,14 @@ function PlanView({ target, status, goal, planner, onClose, onStarted, state }: 
   const nothingToDo = !ALL_PLACES.some((place) => plan.places[place].selected);
   const blocked = plan.blockers.length > 0;
   const stuck = stuckPlaces(plan);
-  const label = nothingChosen || nothingToDo ? "Choose where to delete from" : deleteLabel(plan, target);
+  const { onlyDuplicates = false } = target; // Then there is nothing to choose
+  const noChoice = (nothingChosen || nothingToDo) && !onlyDuplicates;
+  const label = noChoice ? "Choose where to delete from" : deleteLabel(plan, target);
   // Nothing is confirmed before the list of it has been on the screen. In a small window, it is further down.
   const ready = current && !nothingChosen && !nothingToDo && !blocked && status.allow_delete;
   const mustLook = ready && !seen && !inView;
   const stretches = stretchesOfPlan(plan, wholeLibrary);
-  const kept = nothingChosen ? null : keptByChoice(plan, wholeLibrary);
+  const kept = nothingChosen || onlyDuplicates ? null : keptByChoice(plan, wholeLibrary);
   const hidden = (place: Place) =>
     !plan.places[place].available &&
     ((place === "torrents" && status.sources.transmission.state === "off") ||
@@ -172,51 +174,58 @@ function PlanView({ target, status, goal, planner, onClose, onStarted, state }: 
       <div className="dialog-main" aria-busy={!current}>
         <div className="dialog-content" inert={deleting}>
           {refusalNotice}
-          <fieldset className="places">
-            <legend className="sr-only">Delete from</legend>
-            <label className="place is-everywhere">
-              <input
-                type="checkbox"
-                checked={!nothingChosen && isEverywhere(plan)}
-                ref={(input) => {
-                  if (input) input.indeterminate = !nothingChosen && !isEverywhere(plan);
-                }}
-                onChange={() => planner.change({ places: !nothingChosen && isEverywhere(plan) ? [] : ALL_PLACES })}
-              />
-              <span className="place-name">Everywhere</span>
-            </label>
-            {ALL_PLACES.filter((place) => !hidden(place)).map((place) => (
-              <PlaceRow
-                key={place}
-                label={placeLabel(place, arrLabel(target))}
-                place={place}
-                plan={plan}
-                tick={nothingChosen ? "off" : tickOf(place, plan, places)}
-                target={target}
-                onToggle={() => planner.change({ places: togglePlace(places, place) })}
-              >
-                {(place === "library" || place === "downloads") && stretches.length > 0 && (
-                  <Track
-                    stretches={stretches}
-                    place={place}
-                    chosen={!nothingChosen && plan.places[place].selected && !isPartly(place, plan)}
-                    files={plan.places.downloads.count}
-                  />
+          {onlyDuplicates ? (
+            <p className="only-duplicates">
+              Only what is listed here goes. The folder that stays has the same files, and they take up space once, so this tidies up
+              more than it frees.
+            </p>
+          ) : (
+            <fieldset className="places">
+              <legend className="sr-only">Delete from</legend>
+              <label className="place is-everywhere">
+                <input
+                  type="checkbox"
+                  checked={!nothingChosen && isEverywhere(plan)}
+                  ref={(input) => {
+                    if (input) input.indeterminate = !nothingChosen && !isEverywhere(plan);
+                  }}
+                  onChange={() => planner.change({ places: !nothingChosen && isEverywhere(plan) ? [] : ALL_PLACES })}
+                />
+                <span className="place-name">Everywhere</span>
+              </label>
+              {ALL_PLACES.filter((place) => !hidden(place)).map((place) => (
+                <PlaceRow
+                  key={place}
+                  label={placeLabel(place, arrLabel(target))}
+                  place={place}
+                  plan={plan}
+                  tick={nothingChosen ? "off" : tickOf(place, plan, places)}
+                  target={target}
+                  onToggle={() => planner.change({ places: togglePlace(places, place) })}
+                >
+                  {(place === "library" || place === "downloads") && stretches.length > 0 && (
+                    <Track
+                      stretches={stretches}
+                      place={place}
+                      chosen={!nothingChosen && plan.places[place].selected && !isPartly(place, plan)}
+                      files={plan.places.downloads.count}
+                    />
+                  )}
+                </PlaceRow>
+              ))}
+              <div className="place is-result">
+                <div className="place-text">
+                  <span className={`freed ${nothingChosen || plan.freed_bytes === 0 ? "is-nothing" : ""}`}>
+                    <span className="freed-label">Frees</span>{" "}
+                    <strong>{nothingChosen || plan.freed_bytes === 0 ? "nothing" : bytes(plan.freed_bytes)}</strong>
+                  </span>
+                </div>
+                {stretches.length > 0 && (
+                  <FreedTrack stretches={nothingChosen ? stretches.map((stretch) => ({ ...stretch, freed: 0 })) : stretches} />
                 )}
-              </PlaceRow>
-            ))}
-            <div className="place is-result">
-              <div className="place-text">
-                <span className={`freed ${nothingChosen || plan.freed_bytes === 0 ? "is-nothing" : ""}`}>
-                  <span className="freed-label">Frees</span>{" "}
-                  <strong>{nothingChosen || plan.freed_bytes === 0 ? "nothing" : bytes(plan.freed_bytes)}</strong>
-                </span>
               </div>
-              {stretches.length > 0 && (
-                <FreedTrack stretches={nothingChosen ? stretches.map((stretch) => ({ ...stretch, freed: 0 })) : stretches} />
-              )}
-            </div>
-          </fieldset>
+            </fieldset>
+          )}
 
           {kept && (
             <KeptHint

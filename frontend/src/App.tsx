@@ -169,6 +169,7 @@ export function App() {
           onDelete={(seasons) =>
             setTarget({ items: [seasons ? someSeasons(open, seasons, details.entries.get(open.id)?.detail) : wholeTitle(open)] })
           }
+          onCleanUp={() => setTarget({ items: [wholeTitle(open)], onlyDuplicates: true })}
           onOpen={openTitle}
           onClose={() => change({ open: null })}
         />

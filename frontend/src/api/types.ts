@@ -80,6 +80,14 @@ export interface TitleRequest {
   viewed: boolean | null; // Whether that person has watched any of it. Null: we can't tell
 }
 
+// One of the folders in the libraries that have the same film or series, as the same files
+export interface LibraryFolder {
+  path: string;
+  library: { id: string; name: string } | null;
+  app: "radarr" | "sonarr" | null; // Which of them uses this folder
+  in_plex: boolean | null; // Null: Plex is off or hasn't answered
+}
+
 export interface Title {
   id: string;
   kind: Kind;
@@ -104,6 +112,8 @@ export interface Title {
   requests: TitleRequest[]; // Newest first. Empty when nobody asked, or Seerr is off
   related_id: string | null; // Downloads only: the library title it belongs to, from Radarr/Sonarr's history or the same name and year
   has_symlinks: boolean;
+  folders: LibraryFolder[]; // Empty unless there are several. The first one stays when the extra ones are removed
+  cleanup_problem: string | null; // Why the extra folders can't be removed by themselves, ready to show. Null: they can
 }
 
 export interface TitlesResponse {
@@ -174,6 +184,8 @@ export interface PlanRequest {
   items: { id: string; seasons: number[] | null }[]; // null: the whole title
   places: Place[];
   include_shared: boolean;
+  // Only the extra folders of titles that have several, and the first one stays. Needs whole titles, and only the library
+  only_duplicates: boolean;
 }
 
 export interface PlanMessage {

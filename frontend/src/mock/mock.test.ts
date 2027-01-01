@@ -82,10 +82,14 @@ describe("deleting", () => {
     return settled;
   }
 
-  async function planFor(api: Api, name: string, places = EVERYWHERE) {
-    const titles = (await answer(api.titles())) as Awaited<ReturnType<Api["titles"]>>;
-    const id = titles.titles.find((title) => title.name === name)?.id ?? "";
-    return (await answer(api.plan({ items: [{ id, seasons: null }], places, include_shared: false }))) as Awaited<ReturnType<Api["plan"]>>;
+  async function find(api: Api, name: string) {
+    const { titles } = (await answer(api.titles())) as Awaited<ReturnType<Api["titles"]>>;
+    return titles.find((title) => title.name === name);
+  }
+
+  async function planFor(api: Api, name: string, places = EVERYWHERE, only_duplicates = false) {
+    const id = (await find(api, name))?.id ?? "";
+    return (await answer(api.plan({ items: [{ id, seasons: null }], places, include_shared: false, only_duplicates }))) as Awaited<ReturnType<Api["plan"]>>;
   }
 
   it("takes its time before it answers", async () => {
@@ -119,7 +123,7 @@ describe("deleting", () => {
     const one = await planFor(started, "Low Tide");
     void started.delete(one.id);
     await vi.advanceTimersByTimeAsync(1500);
-    const request = { items: [], places: EVERYWHERE, include_shared: false };
+    const request = { items: [], places: EVERYWHERE, include_shared: false, only_duplicates: false };
     const next = (await answer(started.plan(request), 300)) as { id: string };
     expect(await answer(started.delete(next.id), 100)).toMatch(/^409 Another delete is still running/);
   });
@@ -135,5 +139,30 @@ describe("deleting", () => {
     // A folder goes when nothing is left in it. The subtitles are, when only the download goes.
     expect(all.folders).toEqual([expect.stringContaining("/DL/radarr/Signal.Fires"), "/mnt/share/movies/Signal Fires (2005)"]);
     expect(folders).toEqual([expect.stringContaining("/DL/radarr/Signal.Fires")]);
+  });
+
+  it("takes only the extra folder of a duplicate, and then it isn't one any more", async () => {
+    const api = startMock("#");
+    const name = "The Lighthouse Twins";
+    expect((await find(api, name))?.folders).toMatchObject([{ app: "radarr", in_plex: false }, { app: null, in_plex: true }]);
+    const plan = await planFor(api, name, ["library"], true);
+    const extra = "/mnt/share/kids/The Lighthouse Twins 2019";
+    expect(plan).toMatchObject({ folders: [extra], torrents: [], arr: [], blockers: [] });
+    expect(plan.files.map(({ path, frees }) => [path, frees])).toEqual([
+      [`${extra}/movie.nfo`, true],
+      [`${extra}/The Lighthouse Twins (2019).mkv`, false],
+    ]);
+    const job = await answer(api.delete(plan.id));
+    expect(job).toMatchObject({ titles: ["extra folder of The Lighthouse Twins (2019)"] });
+    await answer(api.job((job as { id: string }).id));
+    expect(await find(api, name)).toMatchObject({ folders: [], location: "linked", library: { id: "kids" } });
+  });
+
+  it("takes every folder when a duplicate is deleted, and can't clean up one that has more", async () => {
+    const api = startMock("#");
+    const { folders, files } = await planFor(api, "Borrowed Time");
+    expect(folders).toEqual(["/mnt/share/kids/Borrowed Time (2012)", "/mnt/share/movies/Borrowed Time (2012)"]);
+    expect(files.every((file) => file.frees)).toBe(true);
+    expect((await planFor(api, "Two of a Kind", ["library"], true)).blockers).toEqual([expect.stringContaining("folder that would stay")]);
   });
 });

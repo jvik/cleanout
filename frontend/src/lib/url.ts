@@ -43,6 +43,7 @@ export function parsePage(search: string): PageState {
       requested: parseRequested(params.get("requested")),
       notWatchedByThem: params.get("not_watched_by_them") === "yes",
       oldVersions: params.get("old_versions") === "yes",
+      duplicates: params.get("duplicates") === "yes",
     },
     sort: isOneOf(key, SORT_KEYS) ? { key, direction: params.get("dir") === "asc" ? "asc" : "desc" } : DEFAULT_SORT,
     open: params.get("open"),
@@ -68,6 +69,7 @@ export function formatPage(page: PageState): string {
   if (filters.requested !== null) params.set("requested", formatRequested(filters.requested));
   if (filters.notWatchedByThem) params.set("not_watched_by_them", "yes");
   if (filters.oldVersions) params.set("old_versions", "yes");
+  if (filters.duplicates) params.set("duplicates", "yes");
   if (sort.key !== DEFAULT_SORT.key || sort.direction !== DEFAULT_SORT.direction) {
     params.set("sort", sort.key);
     params.set("dir", sort.direction);

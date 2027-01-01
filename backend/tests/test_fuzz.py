@@ -17,7 +17,7 @@ import threading
 import time
 import unicodedata
 from collections import defaultdict
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -54,6 +54,11 @@ GROUPS: dict[str, frozenset[str]] = {
     "failing_deletes": frozenset({"failures", "symlinks", "folder symlinks"}),
     "folders_that_go_away": frozenset({"away", "symlinks"}),
     "wrong_services": frozenset({"services"}),
+    "extra_folders": frozenset({"duplicates"}),
+    "extra_folders_and_symlinks": frozenset({"duplicates", "symlinks", "folder symlinks"}),
+    "extra_folders_changed_after_the_plan": frozenset({"duplicates", "after"}),
+    "extra_folders_changed_during_the_job": frozenset({"duplicates", "during"}),
+    "extra_folders_and_wrong_services": frozenset({"duplicates", "services"}),
 }
 WORLDS = int(os.environ.get("CLEANOUT_FUZZ_WORLDS", "25"))
 
@@ -142,6 +147,17 @@ class Choice:
     in_library: set[str] = field(default_factory=set)
     places: list[str] = field(default_factory=list)
     include_shared: bool = False
+    # Only the extra folders of titles that have several. By each of them, the one that the page says will stay
+    keep: dict[str, str] = field(default_factory=dict)
+
+    def add(self, detail: dict[str, Any], seasons: frozenset[int] | None) -> None:
+        """A title as the page shows it. All of its folders are chosen."""
+        for path in [folder["path"] for folder in detail["folders"]] or [detail["path"]]:
+            self.seasons[path] = seasons
+            self.ids[path] = detail["id"]
+            self.downloads[path] = {download["path"] for download in detail["downloads"]}
+            if detail["library"]:
+                self.in_library.add(path)
 
 
 class World:
@@ -301,6 +317,27 @@ class World:
                         self._import((show, season, episode), f"{target}/{show} - S{season:02}E{episode:02}{VIDEO}")
             if os.path.isdir(f"{self.share}/shows/{show}"):
                 self._leftovers(f"shows/{show}", show)
+        if "duplicates" in self.features:
+            self._extra_folders()
+
+    def _extra_folders(self) -> None:
+        """Other folders with the same film or series, mostly as the same files."""
+        for library in ("movies", "kids", "shows"):
+            for title in sorted(os.listdir(f"{self.share}/{library}")):
+                full = f"{self.share}/{library}/{title}"
+                mine = [path for path, what in sorted(self.what.items()) if _inside(path, full) and what.main]
+                mine = [path for path in mine if os.path.isfile(path) and not os.path.islink(path)]
+                if os.path.islink(full) or not mine or self.chance(0.4):
+                    continue
+                folder = f"{library}/{title.removesuffix(VIDEO)} {{id-{self.random.randint(1, 9)}}}"
+                for path in mine:
+                    inside = os.path.relpath(path, full) if path != full else title
+                    if self.chance(0.9):
+                        self.link(path, f"{folder}/{inside}")
+                    elif self.chance(0.5):
+                        self.file(f"{folder}/{inside}", self.what[path])
+                if os.path.isdir(f"{self.share}/{folder}"):
+                    self._leftovers(folder, self.what[mine[0]].work)
 
     def _leftovers(self, title: str, work: str) -> None:
         if self.chance(0.4):
@@ -456,18 +493,23 @@ class World:
     def choose(self) -> Choice:
         choice = Choice()
         titles = self.nas.titles()
+        several = sorted(path for path, title in titles.items() if title["folders"])
+        if several and self.chance(0.6):
+            for path in self.random.sample(several, self.random.randint(1, len(several))):
+                detail = self.nas.detail(path)
+                choice.add(detail, None)
+                stays = detail["path"]
+                del choice.seasons[stays]
+                choice.keep |= {folder["path"]: stays for folder in detail["folders"] if folder["path"] != stays}
+            choice.places = ["library"]
+            return choice
         for path in self.random.sample(sorted(titles), min(len(titles), self.random.choice([1, 1, 2, 3]))):
             detail = self.nas.detail(path)
-            full = detail["path"]
             seasons = [season["number"] for season in detail["seasons"]]
             some = None
             if seasons and self.chance(0.6):
                 some = frozenset(self.random.sample(seasons, self.random.randint(1, len(seasons))))
-            choice.seasons[full] = some
-            choice.ids[full] = detail["id"]
-            choice.downloads[full] = {download["path"] for download in detail["downloads"]}
-            if detail["library"]:
-                choice.in_library.add(full)
+            choice.add(detail, some)
         choice.places = self.random.choice(
             [["library"], ["downloads"], ["torrents"], ["library", "downloads"], ["library", "downloads", "torrents"]]
         )
@@ -484,7 +526,7 @@ class World:
 
     def plan(self, choice: Choice) -> dict[str, Any]:
         items = [(choice.ids[path], some) for path, some in choice.seasons.items()]
-        return self.nas.state.plan(items, choice.places, choice.include_shared)  # type: ignore[arg-type]
+        return self.nas.state.plan(items, choice.places, choice.include_shared, bool(choice.keep))  # type: ignore[arg-type]
 
     def change(self, when: str, planned: list[str]) -> str:
         """Something else uses the NAS at the same time."""
@@ -643,8 +685,24 @@ class Oracle:
                     assert self.plan["places"]["downloads"]["forced"], f"place not chosen: {path}"
         for entry in downloads:
             self._check_download(entry)
+        if self.choice.keep:
+            assert not downloads, f"only extra folders were chosen: {set(downloads)}"
+            assert not self.plan["torrents"], "a torrent, when only extra folders were chosen"
+            assert not self.plan["arr"], "Radarr or Sonarr, when only extra folders were chosen"
+            self._check_still_there(self.before, self.planned)
         if self.world.is_as_planned:
             self._check_warnings()
+
+    def _check_still_there(self, now: Snapshot, gone: Iterable[str]) -> None:
+        """Whatever somebody would miss from an extra folder is in the one that stays, as the same file."""
+        for path in gone:
+            what, title = self.world.what.get(path), self.title_of(path)
+            if title is None or what is None or not what.main or self.before.names[path].target is not None:
+                continue
+            stays = self.choice.keep[title]
+            # Through a symlink too, if somebody has moved the folder and left one
+            found = {ino for name, inodes in now.reach.items() if _inside(name, stays) for ino in inodes}
+            assert self.before.names[path].ino in found, f"not in the folder that stays: {path}"
 
     def _check_warnings(self) -> None:
         """Whoever has a film in the library doesn't expect that the download has something large of its own."""
@@ -716,6 +774,8 @@ class Oracle:
             if self.title_of(path) and what and what.main and not self.is_chosen(path):
                 assert inodes == after.reach[path], f"lost what it leads to: {path}"
 
+        if self.choice.keep:
+            self._check_still_there(after, self.before.names.keys() - after.names.keys())
         self._check_torrents(job)
         gone = self.before.sizes().items() - after.sizes().items()
         freed = sum(size for _, size in gone)
@@ -1019,6 +1079,7 @@ def _explain(
 ) -> str:
     lines = [str(error).partition("\nassert")[0], f"CLEANOUT_FUZZ_SEED={seed} pytest tests/test_fuzz.py -k {group}"]
     lines += [f"chosen: {path}, seasons {some and sorted(some)}" for path, some in choice.seasons.items()]
+    lines += [f"only an extra folder: {path}, and {stays} stays" for path, stays in choice.keep.items()]
     lines += [f"places: {choice.places}, include_shared: {choice.include_shared}", *story]
     for key in ("files", "torrents", "shared", "messages", "blockers"):
         lines += [f"{key}: {item}" for item in plan.get(key, [])]

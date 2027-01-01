@@ -582,6 +582,8 @@ class Nas:
             "arr": None,
             "related": None,
             "has_symlinks": False,
+            "folders": [],
+            "cleanable": True,
             "requests": [],
             "tmdb": None,
             "tvdb": None,

@@ -228,6 +228,17 @@
   text-overflow: ellipsis;
 }
 
+.name-duplicate {
+  color: var(--warning);
+}
+
+.name-duplicate .icon {
+  width: 13px;
+  height: 13px;
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
 /* A long name is cut, and not the number of others. */
 .indexer {
   display: flex;

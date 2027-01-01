@@ -1,5 +1,6 @@
 import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Season, Title, TitleDetail, Torrent } from "../api/types.ts";
+import { folderNotes, libraryNames } from "../lib/duplicates.ts";
 import { totalSize } from "../lib/filter.ts";
 import {
   bySeason,
@@ -10,12 +11,12 @@ import {
   type SeasonContent,
   torrentsOutsideDownloads,
 } from "../lib/files.ts";
-import { bytes, duration, exactDate, exactTime, plural, relativeDate, relativeTime } from "../lib/format.ts";
+import { bytes, duration, exactDate, exactTime, listOf, plural, relativeDate, relativeTime } from "../lib/format.ts";
 import { otherHosts } from "../lib/indexers.ts";
 import { viewedText } from "../lib/requests.ts";
 import type { DetailEntry } from "../lib/tree.ts";
 import { APP_NAME, LOCATION_LABEL, seasonName, seasonsPhrase, TORRENT_STATE } from "../lib/words.ts";
-import { CopyButton, type Goal, LastViewed, Size, TitleRatio, TorrentRatio } from "./bits.tsx";
+import { CopyButton, type Goal, LastViewed, ServerText, Size, TitleRatio, TorrentRatio } from "./bits.tsx";
 import { LocationLabel } from "./Glyph.tsx";
 import { Icon } from "./Icon.tsx";
 import { Modal } from "./Modal.tsx";
@@ -33,6 +34,7 @@ interface Props {
   onSelect: () => void;
   onSelectSeason: (season: number) => void;
   onDelete: (seasons: number[] | null) => void;
+  onCleanUp: () => void; // Only the extra folders
   onOpen: (title: Title | string) => void;
   onClose: () => void;
 }
@@ -66,7 +68,7 @@ function PanelContent(props: Props) {
             {title.name} {title.year && <span className="quiet">{title.year}</span>}
           </h2>
           <p className="quiet">
-            {[title.library?.name ?? "Not in a library", title.arr?.quality ?? title.resolution].filter(Boolean).join(", ")}
+            {[listOf(libraryNames(title)) || "Not in a library", title.arr?.quality ?? title.resolution].filter(Boolean).join(", ")}
           </p>
         </div>
         <button type="button" className="icon-button" aria-label="Close" title="Close (Escape)" onClick={onClose}>
@@ -84,6 +86,7 @@ function PanelContent(props: Props) {
 
       <div className="panel-body">
         <SpaceOfTitle title={title} />
+        {title.folders.length > 0 && <Duplicate title={title} onCleanUp={props.onCleanUp} />}
         {related.map((other) => (
           <p key={other.id} className="related">
             {title.related_id === other.id ? "This is an old version. The one in the library takes " : "An old version is still in the downloads, and takes "}
@@ -116,6 +119,41 @@ function PanelContent(props: Props) {
         )}
       </div>
     </>
+  );
+}
+
+/** The same files in several folders. They take up no more space, but one folder is enough. */
+function Duplicate({ title, onCleanUp }: { title: Title; onCleanUp: () => void }) {
+  const { folders, cleanup_problem: problem } = title;
+  return (
+    <div className="duplicate">
+      <h3>
+        <Icon name="warning" />
+        Duplicate: in {folders.length} library folders
+      </h3>
+      <p>What is the same file in them takes up space only once. “Delete…” takes all of the folders.</p>
+      <ul>
+        {folders.map((folder, index) => (
+          <li key={folder.path}>
+            <span className="path-line">
+              <code>{folder.path}</code>
+              <CopyButton text={folder.path} />
+            </span>
+            <span className="quiet">{folderNotes(folder)}</span>
+            {!problem && <span className="duplicate-fate">{index === 0 ? "Stays when you clean up" : "Extra"}</span>}
+          </li>
+        ))}
+      </ul>
+      {problem ? (
+        <p>
+          Cleanout can't clean this up for you: <ServerText text={problem} />
+        </p>
+      ) : (
+        <button type="button" onClick={onCleanUp}>
+          Clean up the duplicate…
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -164,7 +202,7 @@ function Facts({ title, goal, now }: { title: Title; goal: Goal; now: number }) 
     if (arr.ended !== null) notes.push(arr.ended ? "the series has ended" : "the series continues");
     facts.push([APP_NAME[arr.app], notes.join(", ").replace(/^./, (first) => first.toUpperCase())]);
   }
-  if (title.path) {
+  if (title.path && title.folders.length === 0) {
     facts.push([
       "Folder",
       <span className="path-line">

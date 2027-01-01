@@ -95,6 +95,7 @@ class Choice:
     titles: dict[str, Seasons]  # By id
     places: frozenset[Place]
     include_shared: bool
+    only_duplicates: bool = False  # Only the extra folders of titles that are in the library twice
 
 
 @dataclass(slots=True)
@@ -334,7 +335,8 @@ class State:
             catalog = build(self.config, files, torrents, *facts)
             view = titles_view(self.config, catalog, self.revision)
             new = {
-                title["id"]: noticeable(title, files_signature(catalog.titles[title["id"]])) for title in view["titles"]
+                title["id"]: noticeable(title, files_signature(row))
+                for title, row in zip(view["titles"], catalog.rows, strict=True)
             }
             if new != self._noticeable or self.catalog is None:
                 view["revision"] = self.revision + 1
@@ -477,11 +479,17 @@ class State:
         title = self.catalog.titles.get(id_) if self.catalog else None
         if title is None:
             raise Problem(404, "That title isn't there any more.")
-        return detail_view(self.config, title)
+        return detail_view(self.config, title.shown)
 
     # ---- Planning ----
 
-    def plan(self, wanted: list[tuple[str, Seasons]], places: Iterable[Place], include_shared: bool) -> dict[str, Any]:
+    def plan(
+        self,
+        wanted: list[tuple[str, Seasons]],
+        places: Iterable[Place],
+        include_shared: bool,
+        only_duplicates: bool = False,
+    ) -> dict[str, Any]:
         catalog = self.catalog
         if catalog is None:
             raise Problem(409, "Wait until the first scan is done.")
@@ -492,12 +500,18 @@ class State:
                 raise Problem(404, "One of the titles isn't there any more.")
             if seasons is not None and (not seasons or title.kind != "tv"):
                 raise Problem(400, f"Choose at least one season of {text.quote(title.name)}, or all of it.")
+            if only_duplicates and seasons is not None:
+                raise Problem(400, "An extra folder can only be removed as a whole.")
+            # Any of its folders stands for all of them
+            id_ = title.shown.id
             before = chosen.get(id_, frozenset())
             chosen[id_] = None if seasons is None or before is None else before | seasons
         if not chosen:
             raise Problem(400, "Choose at least one title.")
 
-        choice = Choice(chosen, frozenset(places), include_shared)
+        choice = Choice(chosen, frozenset(places), include_shared, only_duplicates)
+        if only_duplicates and (choice.places != {"library"} or include_shared):
+            raise Problem(400, "Extra folders can only be removed from the library.")
         plan = self._make_plan(catalog, choice)
         id_ = secrets.token_urlsafe(12)
         expires_at = time.time() + PLAN_SECONDS
@@ -516,7 +530,19 @@ class State:
         for id_ in chosen:
             if id_ not in fresh.titles:
                 blockers.append(f"{text.quote(catalog.titles[id_].label)} has changed on the disk. Scan again.")
-        items = [Item(fresh.titles[id_], seasons) for id_, seasons in chosen.items() if id_ in fresh.titles]
+        items: list[Item] = []
+        for title, seasons in ((fresh.titles[id_], seasons) for id_, seasons in chosen.items() if id_ in fresh.titles):
+            folders = title.shown.folders or [title]
+            if not choice.only_duplicates:
+                items += [Item(folder, seasons) for folder in folders]
+                continue
+            items += [Item(folder, None, keep=folders[0]) for folder in folders[1:]]
+            if len(folders) == 1:
+                blockers.append(f"{text.quote(title.label)} isn't in the library twice any more.")
+            app: AppName = "sonarr" if title.kind == "tv" else "radarr"
+            if title.kind != "other" and self.sources[app].state not in ("ok", "off"):
+                why = self.sources[app].message or f"{app.capitalize()} hasn't answered yet."
+                blockers.append(f"{why} Without it, nobody knows which of the folders it uses.")
         plan = make_plan(self.config, fresh, listing, items, choice.places, choice.include_shared, services)
         plan.blockers = plan.view["blockers"] = blockers + plan.blockers
         plan.view["title_count"] = len(chosen)
@@ -556,7 +582,8 @@ class State:
             tops: set[str] = set()
             # The folder of a title goes as a whole only if all its seasons do. A download always does, also when it
             # is the folder of a title that isn't in the library
-            titles = [old.titles[id_] for id_, seasons in chosen.items() if seasons is not None]
+            shown = [old.titles[id_].shown for id_, seasons in chosen.items() if seasons is not None]
+            titles = [folder for title in shown for folder in title.folders or [title]]
             some_seasons = {title.path for title in titles if title.library}
             # The new look can show that another download belongs to a title too. Then that one is read again as well
             while more := _folders_of(fresh, chosen) - tops:
@@ -740,5 +767,6 @@ class State:
 
 def _folders_of(catalog: Catalog, ids: Iterable[str]) -> set[str]:
     """The folders and loose files of some titles, in the library and the downloads."""
-    titles = [catalog.titles[id_] for id_ in ids if id_ in catalog.titles]
+    shown = [catalog.titles[id_].shown for id_ in ids if id_ in catalog.titles]
+    titles = [folder for title in shown for folder in title.folders or [title]]
     return {title.path for title in titles} | {entry.path for title in titles for entry in title.entries}

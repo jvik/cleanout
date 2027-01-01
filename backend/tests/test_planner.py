@@ -146,18 +146,20 @@ def test_the_server_says_too_few_links(nas: Nas, monkeypatch: pytest.MonkeyPatch
     assert nas.plan(title, places=["library", "downloads"])["freed_bytes"] == 10 * GB + 2500
 
 
-def test_the_same_file_in_another_library(nas: Nas) -> None:
+def test_the_same_file_in_another_title(nas: Nas) -> None:
     title, entry = nas.film(size=10 * GB)
-    nas.link(f"{entry}/heat.mkv", "kids/Heat (1995)/heat.mkv")
+    collection = "kids/Everything by Michael"
+    nas.link(f"{entry}/heat.mkv", f"{collection}/heat.mkv")
+    nas.file(f"{collection}/ali.mkv", GB)
     nas.scan()
     plan = nas.plan(title, places=["library", "downloads"])
     # The download is the other title's too, so it is kept
     assert paths(nas, plan) == files_in(nas, title)
     plan = nas.plan(title, places=["library", "downloads"], shared=True)
     assert plan["freed_bytes"] == 2500
-    assert "“Heat (1995)” in Kids" in said(plan, "linked_other_title")
-    both = nas.plan(title, "kids/Heat (1995)", places=["library", "downloads"])
-    assert both["freed_bytes"] == 10 * GB + 2500
+    assert "“Everything by Michael” in Kids" in said(plan, "linked_other_title")
+    both = nas.plan(title, collection, places=["library", "downloads"])
+    assert both["freed_bytes"] == 11 * GB + 2500
 
 
 def test_a_copy_is_freed_by_itself(nas: Nas) -> None:
@@ -980,7 +982,7 @@ def test_a_folder_that_fails_while_planning(nas: Nas, monkeypatch: pytest.Monkey
 def test_another_name_that_fails_while_planning(nas: Nas, monkeypatch: pytest.MonkeyPatch) -> None:
     """If it counted as gone, the plan would say that the space is freed."""
     title, entry = nas.film()
-    other = nas.link(f"{entry}/heat.mkv", "kids/Heat (1995)/heat.mkv")
+    other = nas.link(f"{entry}/heat.mkv", "courses/Acting/heat.mkv")
     nas.scan()
     real = os.lstat
 
@@ -1037,7 +1039,7 @@ def test_what_changed_since_the_scan(nas: Nas) -> None:
 
 def test_another_name_disappeared_since_the_scan(nas: Nas) -> None:
     title, entry = nas.film(size=5 * GB)
-    other = nas.link(f"{entry}/heat.mkv", "kids/Heat (1995)/heat.mkv")
+    other = nas.link(f"{entry}/heat.mkv", "courses/Acting/heat.mkv")
     nas.scan()
     other.unlink()
     plan = nas.plan(title, places=["library", "downloads"])

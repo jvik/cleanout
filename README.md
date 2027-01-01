@@ -140,6 +140,9 @@ isn't there, it says so, but never adds it by itself.
 - **Seeding goal:** `seeding` in the configuration is your own rule for when a torrent has given enough back. It
   only decides the warnings and filters. Cleanout doesn't know the rules of your trackers.
 - **Packs:** when a torrent also has seasons or films that you keep, it stays unless you choose to include it.
+- **Duplicate folders:** a title with the same files in several library folders is shown once, with a mark. Open it to
+  remove only the extra folders. The one that Radarr or Sonarr uses stays. It tidies up, but frees almost nothing, as the
+  files take up space only once. Deleting the title itself takes all of its folders.
 - **Radarr and Sonarr:** a title you delete is removed there too, unless you turn that off. Otherwise they may
   download it again.
 - **Recycle bins and snapshots** where the files are can hold on to what you delete. Then the space comes back later.
