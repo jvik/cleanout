@@ -50,6 +50,13 @@ test-frontend:
     docker run --rm -v "{{ justfile_directory() }}/frontend:/src:ro" -v cleanout-npm:/root/.npm -w /work node:24-alpine \
         sh -c "tar -C /src -c --exclude ./node_modules . | tar -x && npm ci --no-fund --no-audit && npm run typecheck && npm test && npm run build"
 
+# Take the pictures in docs/screenshots again, with made-up data. The package and the image must be the same version
+screenshots:
+    mkdir -p docs/screenshots
+    docker run --rm --init -u "$CLEANOUT_UID:$CLEANOUT_GID" -e HOME=/tmp -v "{{ justfile_directory() }}/frontend:/src:ro" \
+        -v "{{ justfile_directory() }}/docs/screenshots:/screenshots" mcr.microsoft.com/playwright:v1.66.1-noble \
+        sh -c "mkdir /tmp/work && cd /tmp/work && tar -C /src -c --exclude ./node_modules . | tar -x && npm ci --no-fund --no-audit && npm install --no-save --no-fund --no-audit playwright@1.66.1 && node screenshots.mjs /screenshots"
+
 # Compare what the app shows with what was seeded
 verify:
     python3 -I dev/verify.py

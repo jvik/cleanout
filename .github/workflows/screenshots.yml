@@ -1,0 +1,43 @@
+name: Screenshots
+
+on:
+  push:
+    branches: [main]
+    # All that can change the pictures. They show made-up data from the frontend, so the backend can't
+    paths: [frontend/**, justfile, .github/workflows/screenshots.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    # It commits to main, also when started by hand
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # Keeps the token for the push. The container with the npm packages only sees frontend/ and the pictures
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+      - run: just screenshots
+      # A push with this token starts no workflows, so it can't go in circles
+      - name: Commit the pictures that changed
+        run: |
+          git add docs/screenshots
+          if git diff --cached --quiet; then
+            echo "No picture changed"
+            exit
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "docs: Update the screenshots"
+          # Something else can have been pushed in the meantime
+          git pull --rebase origin main
+          git push origin HEAD:main

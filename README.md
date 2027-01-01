@@ -7,6 +7,30 @@ or from all of them.
 It works with Plex, Transmission, Radarr, Sonarr and Seerr, and each of them is optional. The files can be on a
 local disk, or on a share from a NAS or another server. Cleanout only needs them mounted where it runs.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/films-dark.png">
+  <img alt="The list of films, with their size, location, last view, torrents and ratio" src="docs/screenshots/films-light.png">
+</picture>
+
+<details>
+<summary>More screenshots</summary>
+
+A series, with its seasons:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/series-dark.png">
+  <img alt="The list of series, with the details of one of them next to it" src="docs/screenshots/series-light.png">
+</picture>
+
+Everything that goes is shown before you delete it:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/delete-dark.png">
+  <img alt="The dialog for deleting a film, with every file, folder and torrent that goes" src="docs/screenshots/delete-light.png">
+</picture>
+
+</details>
+
 ## Hard links
 
 Radarr and Sonarr import by hard link: the file in the library and the download are the same file with two
@@ -40,6 +64,7 @@ Delete whatever you like there, and get it all back with `just reset`. `just see
 | `just test` | The tests of the backend and the page, and checks of types and style |
 | `just verify` | Compare what the app shows with what was seeded |
 | `just verify-delete` | Delete in many ways, and check that nothing else was touched |
+| `just screenshots` | Take the pictures in this file again |
 | `just logs app` | Follow the log |
 | `just down` | Stop |
 
@@ -125,6 +150,26 @@ isn't there, it says so, but never adds it by itself.
 
 [docs/design.md](docs/design.md) says what every part does and why. Read it before you change how files are matched or
 deleted. `backend/` is Python with FastAPI, `frontend/` is React, and `dev/` has the fake data and services.
+
+### Screenshots
+
+`just screenshots` takes the pictures in `docs/screenshots`, in light and dark. They show made-up titles, never your own.
+GitHub Actions runs it when `frontend/` changes on `main`, and commits the pictures that changed. So pull before you go on
+working, and run it yourself only to see them first. To add a picture, add it to `SHOTS` in `frontend/screenshots.mjs`, with the
+address it starts at, and `steps` if something must be clicked first:
+
+```js
+history: { at: "/?view=history" },
+```
+
+Then show it here, in the colours that the reader uses:
+
+```html
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/history-dark.png">
+  <img alt="What was deleted earlier" src="docs/screenshots/history-light.png">
+</picture>
+```
 
 ### Releasing
 
