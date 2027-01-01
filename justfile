@@ -6,7 +6,7 @@ export CLEANOUT_GID := `id -g`
 default:
     @just --list
 
-# Build the app, and start it with the fake NAS. The page is http://127.0.0.1:8484
+# Build the app, and start it with the fake data. The page is http://127.0.0.1:8484
 up:
     test -e dev/data/expected.json || just seed
     docker compose up -d --build --wait --remove-orphans

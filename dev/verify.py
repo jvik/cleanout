@@ -31,7 +31,7 @@ COMPOSE = ["docker", "compose", "-f", os.path.join(os.path.dirname(HERE), "compo
 APP = "http://127.0.0.1:8484"
 TRANSMISSION = "http://127.0.0.1:19091/transmission/rpc"
 PORTS = {"plex": 32400, "radarr": 7878, "sonarr": 8989, "seerr": 5055}
-SHARE, ARCHIVE = "/media/share", "/media/archive"
+SHARE, ARCHIVE = "/mnt/share", "/mnt/archive"
 EVERYWHERE = ["library", "downloads", "torrents", "arr"]
 
 

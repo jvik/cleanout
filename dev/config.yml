@@ -1,11 +1,11 @@
-# The app's configuration for the fake NAS. The passwords are in compose.yml.
-share: /media/share
+# The app's configuration for the fake data. The passwords are in compose.yml.
+share: /mnt/share
 libraries:
   - { name: Movies, kind: movie, path: movies, plex_path: /movies }
   - { name: Kids, kind: movie, path: kids, plex_path: /kids }
   - { name: Concerts, kind: movie, path: concerts } # Plex has it at the same path as we do
-  # Another mount, like a second NAS. Hard links to the downloads can't exist there
-  - { name: Archive, kind: movie, path: /media/archive/films, plex_path: /archive }
+  # Another mount, like a second disk. Hard links to the downloads can't exist there
+  - { name: Archive, kind: movie, path: /mnt/archive/films, plex_path: /archive }
   - { name: TV Shows, kind: tv, path: shows, plex_path: /shows }
   - { name: TV Kids, kind: tv, path: tv-kids, plex_path: /tv-kids }
   - { name: Courses, kind: other, path: courses }
@@ -22,7 +22,7 @@ radarr:
   url: http://radarr:7878
 sonarr:
   url: http://sonarr:8989
-  path_map: { /data: /media/share }
+  path_map: { /data: /mnt/share }
 seerr:
   url: http://seerr:5055
 seeding: { min_ratio: 1.0, min_days: 14 }

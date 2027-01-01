@@ -1,7 +1,8 @@
 # Copy this to /config/config.yml in the container. docs/design.md says more about each setting.
 
-# What the paths below start from. They can also be absolute, for folders on another mount.
-share: /media/share
+# The folder in the container that the paths below start from, on a local disk or a network share. They can also be
+# absolute, for folders on another mount.
+share: /mnt/share
 
 # As many as you have. kind: movie, tv, or other for what has no seasons and isn't a film. Names must be unique.
 # plex_path is what Plex calls the folder. Leave it out when that is the same path.
@@ -11,9 +12,13 @@ libraries:
   - { name: TV Shows, kind: tv, path: shows }
 
 downloads:
-  - path: DL
+  - path: downloads
     containers: [radarr, sonarr] # Folders that only group downloads
-    exclude: [chaptarr, incomplete] # Left alone completely
+    exclude: [books, incomplete] # Left alone completely
+
+# Names of folders to leave out everywhere, such as recycle bins and what a NAS makes by itself. This is the default,
+# and your own list replaces it.
+ignore: ["@Recycle", "@Recently-Snapshot", ".@__thumb", "#recycle"]
 
 # Each of these is optional. Keep the secrets in files, or in the variable named after them.
 # path_map is for a service that sees the files at other paths, as theirs: ours.
@@ -31,7 +36,7 @@ radarr:
 sonarr:
   url: http://sonarr:8989
   api_key_file: /run/secrets/sonarr # Or CLEANOUT_SONARR_API_KEY
-  path_map: { /data: /media/share }
+  path_map: { /data: /mnt/share }
 seerr: # Also Overseerr and Jellyseerr. Only to show who asked for a title
   url: http://seerr:5055
   api_key_file: /run/secrets/seerr # Or CLEANOUT_SEERR_API_KEY

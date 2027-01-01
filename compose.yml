@@ -27,8 +27,8 @@ services:
     volumes:
       - ./dev/config.yml:/config/config.yml:ro
       # One mount for the library and the downloads, since hard links can't cross mounts
-      - ./dev/data/share:/media/share
-      - ./dev/data/archive:/media/archive
+      - ./dev/data/share:/mnt/share
+      - ./dev/data/archive:/mnt/archive
       - ./dev/data/app:/data
 
   transmission:
@@ -43,8 +43,8 @@ services:
     ports: ["127.0.0.1:19091:9091"]
     volumes:
       - ./dev/data/transmission:/config
-      - ./dev/data/share:/media/share
-      - ./dev/data/archive:/media/archive
+      - ./dev/data/share:/mnt/share
+      - ./dev/data/archive:/mnt/archive
     healthcheck:
       # 401 until it gets the login, 409 after that, and both mean that it is up
       test:
@@ -64,8 +64,8 @@ services:
     volumes:
       - ./dev/fakes:/fakes:ro
       - ./dev/data:/fakes-data:ro
-      - ./dev/data/share:/media/share:ro
-      - ./dev/data/archive:/media/archive:ro
+      - ./dev/data/share:/mnt/share:ro
+      - ./dev/data/archive:/mnt/archive:ro
     networks:
       default:
         aliases:

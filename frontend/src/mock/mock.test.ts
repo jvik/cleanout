@@ -133,7 +133,7 @@ describe("deleting", () => {
     expect(all.places.library).toMatchObject({ forced: false, count: 2 });
     expect(all.files.map((file) => file.symlink)).toEqual([true, false, false]);
     // A folder goes when nothing is left in it. The subtitles are, when only the download goes.
-    expect(all.folders).toEqual([expect.stringContaining("/DL/radarr/Signal.Fires"), "/media/share/movies/Signal Fires (2005)"]);
+    expect(all.folders).toEqual([expect.stringContaining("/DL/radarr/Signal.Fires"), "/mnt/share/movies/Signal Fires (2005)"]);
     expect(folders).toEqual([expect.stringContaining("/DL/radarr/Signal.Fires")]);
   });
 });

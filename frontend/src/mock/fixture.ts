@@ -207,7 +207,7 @@ export class Builder {
     const resolution = spec.res ?? "1080p";
     const size = Math.round(gb * GB) + this.counter * 7919;
     const label = `${name} (${year})`.replaceAll("/", "-");
-    const folder = `/media/share/${library}/${label}`;
+    const folder = `/mnt/share/${library}/${label}`;
     const release = `${name.replace(/[^\p{L}\p{N}]+/gu, ".")}.${year}.${resolution}.BluRay.x264-GRP`;
     const libraryPath = library && place !== "downloads" ? `${folder}/${label} Bluray-${resolution}.mkv` : null;
     const downloads =
@@ -215,7 +215,7 @@ export class Builder {
         ? []
         : (spec.torrents && spec.torrents.length > 1 && !spec.symlink ? spec.torrents : [null]).map((torrent, index) =>
             this.download(
-              `/media/share/DL/radarr/${release}${index > 0 ? `.cross${index}` : ""}`,
+              `/mnt/share/DL/radarr/${release}${index > 0 ? `.cross${index}` : ""}`,
               size,
               torrent ? [torrent] : (spec.torrents ?? []),
             ),
@@ -273,11 +273,11 @@ export class Builder {
   series(name: string, year: number | null, library: string | null, spec: SeriesSpec): string {
     const id = this.id("t");
     const label = year ? `${name} (${year})` : name;
-    const folder = `/media/share/${library}/${label}`;
+    const folder = `/mnt/share/${library}/${label}`;
     const release = name.replace(/[^\p{L}\p{N}]+/gu, ".");
     const whole = spec.onePack
       ? this.download(
-          `/media/share/DL/sonarr/${release}.Complete.1080p.WEB-DL-GRP`,
+          `/mnt/share/DL/sonarr/${release}.Complete.1080p.WEB-DL-GRP`,
           spec.seasons.reduce((sum, season) => sum + season.episodes * season.gb * GB, 0),
           [spec.onePack],
         )
@@ -290,7 +290,7 @@ export class Builder {
         whole ??
         (season.pack && season.in !== "library"
           ? this.download(
-              `/media/share/DL/sonarr/${release}.${tag}.1080p.WEB-DL-GRP`,
+              `/mnt/share/DL/sonarr/${release}.${tag}.1080p.WEB-DL-GRP`,
               season.episodes * season.gb * GB,
               season.torrents ? [season.torrents] : [],
             )
@@ -310,7 +310,7 @@ export class Builder {
         if (pack && hasDownload) names.push({ id: pack.id, path: `${pack.path}/${release}.${code}.1080p.WEB-DL-GRP.mkv` });
         if (hasDownload && (!pack || episode <= (season.alsoSingles ?? 0))) {
           const single = this.download(
-            `/media/share/DL/sonarr/${release}.${code}.1080p.WEB.h264-GRP.mkv`,
+            `/mnt/share/DL/sonarr/${release}.${code}.1080p.WEB.h264-GRP.mkv`,
             size,
             season.torrents ? [season.torrents] : [],
           );
@@ -328,7 +328,7 @@ export class Builder {
 
     for (let index = 1; index <= (spec.unknown ?? 0); index += 1) {
       const name = `${release}.extra.part.${index}.mkv`;
-      const loose = this.download(`/media/share/DL/sonarr/${name}`, 0.8 * GB, index === 1 ? [[0.3, 25]] : []);
+      const loose = this.download(`/mnt/share/DL/sonarr/${name}`, 0.8 * GB, index === 1 ? [[0.3, 25]] : []);
       const libraryPath = library ? `${folder}/${name}` : null;
       this.add({ titleId: id, size: 0.8 * GB + index * 1e6, libraryPath, downloads: [{ id: loose.id, path: loose.path }] });
     }
@@ -340,7 +340,7 @@ export class Builder {
       name,
       year,
       library: inLibrary ? library : null,
-      path: inLibrary ? folder : (whole?.path ?? `/media/share/DL/sonarr/${release}`),
+      path: inLibrary ? folder : (whole?.path ?? `/mnt/share/DL/sonarr/${release}`),
       resolution: "1080p",
       added: spec.added ?? 700,
       viewed: inLibrary ? (spec.viewed ?? "never") : "not_in_plex",
@@ -364,7 +364,7 @@ export class Builder {
   other(name: string, gb: number, library: string | null, torrents: TorrentSpec[] = [], added = 200): string {
     const id = this.id("t");
     const size = Math.round(gb * GB) + this.counter * 7919;
-    const path = library ? `/media/share/${library}/${name}` : `/media/share/DL/${name}`;
+    const path = library ? `/mnt/share/${library}/${name}` : `/mnt/share/DL/${name}`;
     const download = library ? null : this.download(path, size, torrents);
     for (let part = 1; part <= 3; part += 1) {
       const file = `${path}/Part ${part}.${library ? "mp4" : "bin"}`;
@@ -398,7 +398,7 @@ export class Builder {
 
   /** One torrent with several films in it, of which some are in the library. */
   trilogy(names: [string, number][], inLibrary: number): void {
-    const path = "/media/share/DL/radarr/The.Lantern.Trilogy.2001-2007.1080p.BluRay-GRP";
+    const path = "/mnt/share/DL/radarr/The.Lantern.Trilogy.2001-2007.1080p.BluRay-GRP";
     const download = this.download(path, 31 * GB, [[0.64, 9]]);
     names.forEach(([name, year], index) => {
       if (index < inLibrary) {

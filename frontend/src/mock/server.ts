@@ -101,7 +101,7 @@ export function startMock(hash = window.location.hash): Api {
         started_at: scanStarted === null ? null : new Date(scanStarted).toISOString(),
         finished_at: scanFinished === null ? null : new Date(scanFinished).toISOString(),
         files_seen: scanStarted === null ? 0 : Math.floor((Date.now() - scanStarted) * 2.9),
-        error: on("share-away") ? "The folder /media/share/movies is missing. Is the share mounted?" : null,
+        error: on("share-away") ? "The folder /mnt/share/movies is missing. Is the share mounted?" : null,
       },
       sources: {
         plex: source(on("no-plex"), on("plex-down"), "Connection refused"),
@@ -109,7 +109,7 @@ export function startMock(hash = window.location.hash): Api {
           on("no-torrents"),
           on("transmission-down"),
           "No answer in 10 seconds",
-          "2 torrents are in a folder that isn't configured: /media/share/music.",
+          "2 torrents are in a folder that isn't configured: /mnt/share/music.",
         ),
         radarr: source(on("no-arr"), on("arr-down"), "401: wrong API key"),
         sonarr: source(on("no-arr"), false, ""),
@@ -119,7 +119,7 @@ export function startMock(hash = window.location.hash): Api {
       disks: [{ name: "share", total: 40e12, used: 36.9e12, free: 3.1e12 }, ...(on("one-library") ? [] : [archive])],
       seeding_goal: { min_ratio: 1, min_days: 14 },
       suggested_libraries:
-        on("no-arr") || on("one-library") ? [] : [{ path: "/media/share/documentaries", kind: "tv", app: "sonarr" }],
+        on("no-arr") || on("one-library") ? [] : [{ path: "/mnt/share/documentaries", kind: "tv", app: "sonarr" }],
       revision,
     };
   }
@@ -142,7 +142,7 @@ export function startMock(hash = window.location.hash): Api {
       job.state = "done";
       if (on("partial")) {
         job.state = "partial";
-        job.errors = ["/media/share/movies/Some Film (2019)/Some Film (2019).mkv: Permission denied", "Plex didn't answer, so it may show the title until its next scan."];
+        job.errors = ["/mnt/share/movies/Some Film (2019)/Some Film (2019).mkv: Permission denied", "Plex didn't answer, so it may show the title until its next scan."];
         job.steps = job.steps.map((step) => (step.name === "library" || step.name === "plex" ? { ...step, state: "failed" } : step));
       }
       carryOut(world, work);
@@ -271,7 +271,7 @@ function oldJobs(now: number): Job[] {
   const at = (days: number) => new Date(now - days * 86_400_000).toISOString();
   const base = { started_at: at(0), errors: [], steps: [] };
   return [
-    { ...base, id: "old3", state: "partial", started_at: at(4), finished_at: at(4), titles: ["Falling Leaves (2003)", "Northbound (2011)"], places: ["library", "downloads", "torrents", "arr"], freed_bytes: 41.7e9, deleted_files: 6, removed_torrents: 2, errors: ["/media/share/movies/Northbound (2011)/Northbound (2011).mkv: Permission denied"] },
+    { ...base, id: "old3", state: "partial", started_at: at(4), finished_at: at(4), titles: ["Falling Leaves (2003)", "Northbound (2011)"], places: ["library", "downloads", "torrents", "arr"], freed_bytes: 41.7e9, deleted_files: 6, removed_torrents: 2, errors: ["/mnt/share/movies/Northbound (2011)/Northbound (2011).mkv: Permission denied"] },
     { ...base, id: "old2", state: "done", started_at: at(23), finished_at: at(23), titles: ["Backyard Astronomy, season 1"], places: ["library"], freed_bytes: 0, deleted_files: 10, removed_torrents: 0 },
     { ...base, id: "old1", state: "done", started_at: at(61), finished_at: at(61), titles: Array.from({ length: 14 }, (_, index) => `Forgotten Film ${index + 1} (19${70 + index})`), places: ["library", "downloads", "torrents", "arr"], freed_bytes: 312.4e9, deleted_files: 52, removed_torrents: 11 },
   ];

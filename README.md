@@ -1,10 +1,11 @@
 # Cleanout
 
-Shows every film and series on a NAS with the space it takes, when anyone last watched it, whether it is in
+Shows every film and series you have with the space it takes, when anyone last watched it, whether it is in
 the library, the downloads or both, and how its torrents are doing. And deletes it, from one of those places
 or from all of them.
 
-It works with Plex, Transmission, Radarr, Sonarr and Seerr, and each of them is optional.
+It works with Plex, Transmission, Radarr, Sonarr and Seerr, and each of them is optional. The files can be on a
+local disk, or on a share from a NAS or another server. Cleanout only needs them mounted where it runs.
 
 ## Hard links
 
@@ -22,8 +23,8 @@ comparing the files themselves, not their names, and shows what a deletion reall
 
 ## Trying it
 
-Needs Docker, [just](https://just.systems) and Python. This starts it with a fake NAS, real Transmission and
-fake Plex, Radarr and Sonarr, at <http://127.0.0.1:8484>:
+Needs Docker, [just](https://just.systems) and Python. This starts it with fake films and series, real
+Transmission, and fake Plex, Radarr, Sonarr and Seerr, at <http://127.0.0.1:8484>:
 
 ```sh
 just up
@@ -42,13 +43,40 @@ Delete whatever you like there, and get it all back with `just reset`. `just see
 | `just logs app` | Follow the log |
 | `just down` | Stop |
 
+## Requirements
+
+This is what it supports for now:
+
+| What | Needs |
+| --- | --- |
+| Machine | 64-bit x86 (amd64) with Docker. There is no image for ARM, such as a Raspberry Pi |
+| Files | A file system with inode numbers that stay the same, or hard links can't be found. Made for local disks and SMB shares. NFS isn't tested |
+| Address | A host name of its own, such as `cleanout.example.com`. It can't be in a folder, such as `example.com/cleanout` |
+| Login | Something in front that asks for one, such as a reverse proxy |
+
+The services are all optional, and there can be one of each:
+
+| Service | Supported | Not supported |
+| --- | --- | --- |
+| Downloads | Transmission, tested with 4.0.5 | Other torrent clients, such as qBittorrent, and Usenet |
+| Watch history | Plex, with the token of the account that owns the server | Jellyfin and Emby |
+| Library | Radarr and Sonarr, with their v3 API | A second Radarr or Sonarr, such as one for 4K |
+| Requests | Seerr, Overseerr and Jellyseerr | |
+
+Cleanout must be able to read every folder in the libraries and downloads, or the scan fails. Add those it can't read,
+such as `lost+found` at the top of a disk, to `ignore` in the configuration. By default, that only has the folders that
+QNAP and Synology use for recycle bins, and QNAP's for snapshots and thumbnails.
+
+**Without support for your download client, Cleanout can't see what is being seeded**, and doesn't warn you before it
+deletes those files.
+
 ## Setting it up
 
 1. Copy [config.example.yml](config.example.yml) and change it. Add as many libraries as you have.
 2. Mount the folders with the libraries and the downloads. Put them in **one** mount when they are on the same
-   file system, and use the paths that the other services use, or fill in `path_map`. Mount the **whole share**, also if
-   Cleanout only looks in some of its folders. Then it can see that a torrent with your music is somewhere else, and doesn't
-   refuse to delete a film because an album has the same name.
+   file system, and use the paths that the other services use, or fill in `plex_path` and `path_map`. Mount the
+   **folder around them all**, also if Cleanout only looks in some of what is in it. Then it can see that a torrent with
+   your music is somewhere else, and doesn't refuse to delete a film because an album has the same name.
 3. Run the container as the user that owns the files, with a folder for its own data:
 
    ```yaml
@@ -63,11 +91,13 @@ Delete whatever you like there, and get it all back with `just reset`. `just see
          - ./config.yml:/config/config.yml:ro
          - ./secrets:/run/secrets:ro
          - ./data:/data
-         - /mnt/download:/media/share
+         - /path/to/media:/mnt/share # The same as `share` in the configuration
    ```
 
-4. Put it behind a login. **It has none of its own**, and whoever can open it can delete everything in the
-   configured folders.
+   If the folder is a network share, mount it on the machine that runs Docker first.
+
+4. Put it behind a login, such as a reverse proxy that asks for one. **It has none of its own**, and whoever can open
+   it can delete everything in the configured folders.
 5. Look around. Deleting is off until you set `allow_delete: true`, but you can already open the dialog and
    see what would happen.
 
@@ -83,19 +113,22 @@ isn't there, it says so, but never adds it by itself.
 - **Packs:** when a torrent also has seasons or films that you keep, it stays unless you choose to include it.
 - **Radarr and Sonarr:** a title you delete is removed there too, unless you turn that off. Otherwise they may
   download it again.
-- **Recycle bins and snapshots** on the NAS can hold on to what you delete. Then the space comes back later.
-- **The NAS is away:** the last list stays, and nothing can be deleted until it is back.
+- **Recycle bins and snapshots** where the files are can hold on to what you delete. Then the space comes back later.
+- **Folders that a NAS makes by itself**, such as recycle bins, are left out of the list. `ignore` in the configuration
+  says which names. Your own list replaces the default one. Those inside a title still go when you delete all of it.
+- **The files are away**, such as when a disk or share isn't mounted: the last list stays, and nothing can be deleted
+  until they are back.
 
 `/data` holds the last scan and `history.jsonl`, a record of everything that was deleted.
 
 ## How it is made
 
 [docs/design.md](docs/design.md) says what every part does and why. Read it before you change how files are matched or
-deleted. `backend/` is Python with FastAPI, `frontend/` is React, and `dev/` has the fake NAS.
+deleted. `backend/` is Python with FastAPI, `frontend/` is React, and `dev/` has the fake data and services.
 
 ### Releasing
 
-GitHub Actions runs every test on each push, also the deletions on the fake NAS, and publishes an image to
+GitHub Actions runs every test on each push, also the deletions on the fake data, and publishes an image to
 `ghcr.io` under the name of the repo only if all of them pass:
 
 | Push | Image tag |

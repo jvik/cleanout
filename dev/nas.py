@@ -1,6 +1,6 @@
 """The building blocks that dev/seed.py makes the fake NAS from.
 
-Paths are always written as the containers see them, /media/share/... and /media/archive/...
+Paths are always written as the containers see them, /mnt/share/... and /mnt/archive/...
 
 What the app should find is added up here while the files are made, from what each scenario says that
 it makes. It is never read back from the disk, so that it stays a check on the app.
@@ -15,8 +15,8 @@ from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 
-SHARE = "/media/share"
-ARCHIVE = "/media/archive"
+SHARE = "/mnt/share"
+ARCHIVE = "/mnt/archive"
 GB = 1000**3
 MB = 1000**2
 KB = 1000

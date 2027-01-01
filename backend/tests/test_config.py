@@ -56,12 +56,12 @@ def test_defaults_are_safe() -> None:
 
 def test_plex_has_our_path_when_no_other_is_given() -> None:
     libraries = [
-        {"name": "A", "kind": "movie", "path": "/nas/a", "plex_path": "/media"},
-        {"name": "B", "kind": "movie", "path": "/media/b"},
+        {"name": "A", "kind": "movie", "path": "/nas/a", "plex_path": "/mnt"},
+        {"name": "B", "kind": "movie", "path": "/mnt/b"},
     ]
     plex = parse({"libraries": libraries, "plex": {"url": "http://plex"}}, {"CLEANOUT_PLEX_TOKEN": "x"}).plex
     assert plex
-    for ours, theirs in (("/nas/a/Film", "/media/Film"), ("/media/b/Film", "/media/b/Film")):
+    for ours, theirs in (("/nas/a/Film", "/mnt/Film"), ("/mnt/b/Film", "/mnt/b/Film")):
         assert (plex.path_map.ours(theirs), plex.path_map.theirs(ours)) == (ours, theirs)
 
 

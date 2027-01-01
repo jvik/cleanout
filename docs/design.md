@@ -1,6 +1,6 @@
 # Cleanout: design
 
-A web app for one power user who wants to free space on a NAS. It lists every film and series, in a
+A web app for one power user who wants to free space where their films and series are. It lists every film and series, in a
 view each, with the space it takes, when anyone last watched it, whether it is in the library, the
 downloads or both, and how its torrents are doing. It deletes from one of those places or all of them.
 
@@ -11,34 +11,34 @@ two disagree.
 
 Nothing about one person's setup may be built in. Others have other names, and **any number of
 libraries**: none, one or ten of each kind (`movie`, `tv`, `other`), on one share or on several mounts.
-They all come from the configuration. The author's own setup, which the examples and the fake NAS use, is one
-SMB share from a QNAP, mounted in the container as `/media/share`:
+They all come from the configuration. Nor may it matter where the files are: on a local disk, or on a share from any NAS
+or server. The examples and most of the fake data use one file system, mounted in the container as `/mnt/share`:
 
 ```text
-/media/share/movies/Some Film (2019)/Some Film (2019) Bluray-1080p.mkv    library, films
-/media/share/kids/...                                                     library, films
-/media/share/concerts/...                                              library, films
-/media/share/shows/Some Show/Season 01/Some Show - S01E01 - ....mkv       library, series
-/media/share/tv-kids/...                                                  library, series
-/media/share/DL/...                                                       downloads, Transmission
-/media/share/DL/radarr, DL/sonarr, ...                                    downloads by category
+/mnt/share/movies/Some Film (2019)/Some Film (2019) Bluray-1080p.mkv    library, films
+/mnt/share/kids/...                                                     library, films
+/mnt/share/concerts/...                                              library, films
+/mnt/share/shows/Some Show/Season 01/Some Show - S01E01 - ....mkv       library, series
+/mnt/share/tv-kids/...                                                  library, series
+/mnt/share/DL/...                                                       downloads, Transmission
+/mnt/share/DL/radarr, DL/sonarr, ...                                    downloads by category
 ```
 
 - **Hard links.** Radarr and Sonarr import by hard link: the library file and the download are the same
   file with two names. They take up space once, and space is freed only when the **last** name is gone.
   This is the most important fact in the product. Files are the same when `(st_dev, st_ino)` match.
-- On the real share `(st_dev, st_ino)` is reliable, but `st_nlink` is often too low: right after a folder is
-  listed, a third of the linked files said 1. Asked again after the client's cache time (`actimeo`, 1 second)
-  nearly all were right, but not every one. So it never proves that there is no other name. Use
+- **Network shares** can be wrong about links. On an SMB share that was measured, `(st_dev, st_ino)` was reliable, but
+  `st_nlink` was often too low: right after a folder was listed, a third of the linked files said 1. Asked again after the
+  client's cache time (`actimeo`, 1 second there) nearly all were right, but not every one. So it never proves that there is no other name. Use
   `links = max(st_nlink, names we found)`, and in a plan ask with `lstat` more than a second after the listing. If
   `st_nlink` is higher than the names we found, there is a name outside the folders we scan, and
   deleting ours frees nothing.
 - **Symlinks** in the library into the downloads are supported too, but are rare.
 - **Copies:** sometimes an import becomes a copy. Same content twice, twice the space.
-- The mount is `soft`: when the NAS is slow or away, a single call can fail with `EIO` or `ETIMEDOUT` in the middle of a scan.
+- A network share can be mounted `soft`. When its server is slow or away, a single call can fail with `EIO` or `ETIMEDOUT` in the middle of a scan.
   A folder that can't be read is unknown, not empty.
 - Torrents can also seed straight from a library folder, with no name in the downloads.
-- Nobody may assume the share is there. If the QNAP is away, the folder is missing or empty.
+- Nobody may assume the files are there. If a disk or share isn't mounted, the folder is missing or empty.
 - Sizes are `st_size`. Never read the contents of a file.
 - Names can have any Unicode, quotes, `#`, `%`, newlines are not expected, and invalid UTF-8 must not
   crash anything (`surrogateescape` inside, replaced in JSON, and files are addressed by ID).
@@ -54,7 +54,7 @@ Other services, each optional (`off` when it has no URL) and each allowed to be 
 | Seerr (v1 API, also Overseerr and Jellyseerr) | Who asked for a title, and when. Only read |
 
 Each has its own idea of paths, so each but Seerr has a `path_map` (longest prefix wins). Plex sees
-`/movies/...` where we see `/media/share/movies/...`.
+`/movies/...` where we see `/mnt/share/movies/...`.
 
 ## Titles
 
@@ -239,13 +239,13 @@ to be paused first, and the answer says that.
 - Never follow symlinks. Never touch anything whose real parent folder is outside the configured
   libraries and downloads. Never delete a library or downloads folder itself, or a container. Only `unlink` files in the plan, and
   `rmdir` folders that became empty. No `rmtree`.
-- Ignored folders inside a title or download that is deleted as a whole, such as the QNAP's `.@__thumb`, go too, with their
+- Ignored folders inside a title or download that is deleted as a whole, such as the `.@__thumb` that a QNAP makes, go too, with their
   files listed in the plan. Otherwise the folder would be left behind. They are still ignored everywhere else, and when only some seasons are chosen.
 - One file that fails doesn't stop the rest. The job ends as `partial` and lists the errors.
 - `allow_delete: false` is the default. Plans still work, and the UI says that deleting is turned off.
 - Every job is appended to `/data/history.jsonl`.
 
-**If the share is away:** a scan where a configured folder is missing, where any folder can't be read for another reason than that it
+**If the files are away**, as when a disk or share isn't mounted: a scan where a configured folder is missing, where any folder can't be read for another reason than that it
 was just removed, or where a library or downloads folder that had files is
 empty, fails. So does one where such a folder isn't the same one at the end as at the start. The old result is kept and the UI says so. It must never look as if everything is gone, and plans are blocked.
 
@@ -260,7 +260,7 @@ person has to remove `cache.json` if they emptied it themselves, and the message
 `/config/config.yml`, or the path in `CLEANOUT_CONFIG`. Unknown keys are an error with a clear message.
 
 ```yaml
-share: /media/share # Optional. What relative paths below start from; each can also be absolute, on another mount
+share: /mnt/share # Optional. What relative paths below start from; each can also be absolute, on another mount
 libraries: # Any number of each kind: movie, tv or other. The names must be unique
   - { name: Movies, kind: movie, path: movies, plex_path: /movies }
   - { name: Kids, kind: movie, path: kids, plex_path: /kids }
@@ -270,10 +270,10 @@ libraries: # Any number of each kind: movie, tv or other. The names must be uniq
 downloads:
   - path: DL
     containers: [radarr, sonarr] # Folders that group downloads
-    exclude: [chaptarr, incomplete] # Left alone completely
-ignore: ["@Recycle", "@Recently-Snapshot", ".@__thumb", "#recycle"] # Folder names, anywhere. This is the default.
+    exclude: [books, incomplete] # Left alone completely
+ignore: ["@Recycle", "@Recently-Snapshot", ".@__thumb", "#recycle"] # Folder names, anywhere. This is the default, from QNAP and Synology
 transmission:
-  url: http://gluetun:9091/transmission/rpc
+  url: http://transmission:9091/transmission/rpc
   username: transmission
   password_file: /run/secrets/transmission # Or CLEANOUT_TRANSMISSION_PASSWORD
   path_map: {} # Their path: ours
@@ -302,11 +302,11 @@ Otherwise the last name of a file would look like one of two. The configuration 
 when one of the folders turns up inside another one, by device and inode.
 
 Plex's path map comes from `plex_path`, which is the same as the library's path when left out. `files_hours` can be a decimal:
-reading the author's 12 000 files takes 5 seconds. Secrets are never logged or sent to the browser.
+reading 12 000 files over SMB took 5 seconds. Secrets are never logged or sent to the browser.
 
 ## Security
 
-It has no login of its own and must run behind one (Authelia). Against other web pages in the same browser:
+It has no login of its own and must run behind one, such as a reverse proxy that asks for it. Against other web pages in the same browser:
 every `POST` needs the header `X-Cleanout: 1` and `Content-Type: application/json`, and a request whose
 `Sec-Fetch-Site` is present and not `same-origin` is refused. No CORS. A strict `Content-Security-Policy`
 (`default-src 'self'`), `X-Frame-Options: DENY`. Everything the page needs is served by the app itself.
@@ -317,12 +317,12 @@ every `POST` needs the header `X-Cleanout: 1` and `Content-Type: application/jso
 | --- | --- | --- |
 | `backend/` | The API, and serves the built page | Python 3.14, FastAPI, uvicorn, httpx, PyYAML; pytest |
 | `frontend/` | The page | React 19, TypeScript, Vite; Vitest. No component or CSS library |
-| `dev/` | The fake NAS: seed data, real Transmission, fake Plex, Radarr and Sonarr, compose | Python standard library |
+| `dev/` | The fake setup: seed data, real Transmission, fake Plex, Radarr, Sonarr and Seerr | Python standard library |
 | `Dockerfile` | One image: builds the page, runs the API on port 8080 as any UID | |
 
 The dev stack publishes only on `127.0.0.1`: the app on 8484, Transmission on 19091.
 
-## The fake NAS
+## The fake data
 
 `dev/seed.py` builds everything from scratch in `dev/data/` (ignored by git), the same every time. Files are
 sparse, so that a 60 GB film takes no space, and full of zeros, so that a torrent's piece hashes can

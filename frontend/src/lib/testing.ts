@@ -31,7 +31,7 @@ export function title(patch: Partial<Title> = {}): Title {
     year: 2019,
     sort_name: (patch.name ?? "film").toLowerCase(),
     library: { id: "movies", name: "Movies" },
-    path: "/media/share/movies/A Film (2019)",
+    path: "/mnt/share/movies/A Film (2019)",
     location: "library",
     size,
     sizes: { library_only: size, linked: 0, downloads_only: 0, duplicate: 0 },
